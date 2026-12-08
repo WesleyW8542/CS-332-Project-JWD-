@@ -80,14 +80,74 @@ class Store:
 
 def demo_store() -> Store:
     books = [
-        Book("B001", "Pride and Prejudice", "Jane Austen", "Literature", 1813, 800),
-        Book("B002", "Frankenstein", "Mary Shelley", "Science fiction", 1818, 650),
-        Book("B003", "The Time Machine", "H. G. Wells", "Science fiction", 1895, 500),
-        Book("B004", "The Souls of Black Folk", "W. E. B. Du Bois", "Essays", 1903, 700),
+    Book(
+        "B001",
+        "Pride and Prejudice",
+        "Jane Austen",
+        "Literature",
+        1813,
+        800,
+        description=(
+            "A novel of manners about love, marriage, family, "
+            "social expectations, and class."
+        ),
+    ),
+    Book(
+        "B002",
+        "Frankenstein",
+        "Mary Shelley",
+        "Science fiction",
+        1818,
+        650,
+        description=(
+            "A scientist creates a living creature in a story "
+            "about ambition, responsibility, and isolation."
+        ),
+    ),
+    Book(
+        "B003",
+        "The Time Machine",
+        "H. G. Wells",
+        "Science fiction",
+        1895,
+        500,
+        description=(
+            "A scientist invents a machine and travels through "
+            "time into the distant future."
+        ),
+    ),
+    Book(
+        "B004",
+        "The Souls of Black Folk",
+        "W. E. B. Du Bois",
+        "Essays",
+        1903,
+        700,
+        description=(
+            "A collection of essays about race, African American "
+            "life, history, inequality, and civil rights."
+        ),
+    ),
     ]
     customer = Account("demo-customer", Role.CUSTOMER, balance_cents=1200)
     return Store(
-        books={book.id: book for book in books},
-        accounts={customer.id: customer},
+        books={
+            book.id: book
+            for book in books
+        },
+        accounts={
+            customer.id: customer
+        },
+        store_info=(
+            "VIP customers receive a 10 percent discount on paid books.\n"
+            "If a customer owes money or has a negative account balance, "
+            "the customer's account is suspended.\n"
+            "If a customer cannot afford a purchase, a $1.00 fine is "
+            "charged.\n"
+            "The bookstore is open Monday through Friday."
+        ),
+        team_info=(
+            "The team name is JWD.\n"
+            "Steve is one of the team members."
+        ),
     )
-

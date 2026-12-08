@@ -4,6 +4,10 @@ import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+from .chat_ui import show_chat
+from .integrations import Chat
+from .ollama_provider import OllamaChatProvider
+
 from . import money
 from .admin import add_book_dialog, edit_store_information
 from .auth_ui import voice_session
@@ -66,6 +70,16 @@ def run_window(store: Store, demo: bool, actor: Account | None) -> tuple[bool, A
     catalog = Catalog(store)
     accounts = Accounts(store)
     reviews = Reviews(store)
+    chat = Chat(
+    OllamaChatProvider(store)
+    )
+
+    chat_role = (
+        actor.role
+        if actor is not None
+        else Role.VISITOR
+    )
+
     customer = actor if actor and actor.role in (Role.CUSTOMER, Role.VIP) else None
     root = tk.Tk()
     root.title("Smart Bookstore")
@@ -94,6 +108,15 @@ def run_window(store: Store, demo: bool, actor: Account | None) -> tuple[bool, A
 
     filter_row = ttk.Frame(toolbar)
     filter_row.pack(fill="x", pady=(12, 0))
+    ttk.Button(
+        search_row,
+        text="Chat assistant",
+        command=lambda: show_chat(
+            root,
+            chat,
+            chat_role,
+        ),
+    ).pack(side="left")
 
 
     def add_filter(label: str, options: list[str]) -> ttk.Combobox:
