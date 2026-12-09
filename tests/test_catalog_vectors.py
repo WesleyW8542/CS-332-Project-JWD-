@@ -30,7 +30,7 @@ class CatalogVectorSearchTests(unittest.TestCase):
             Book("B004", "A Collection of Essays", "Author", "Essays", 1903, 700),
         )
         self.store = Store(books={book.id: book for book in books})
-        self.path = Path(contexts.enter_context(TemporaryDirectory()))
+        self.path = Path(contexts.enter_context(TemporaryDirectory(ignore_cleanup_errors=True)))
         self.embed = contexts.enter_context(
             patch("bookstore.catalog_vectors.embed", side_effect=fake_embeddings)
         )
