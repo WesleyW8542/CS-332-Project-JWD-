@@ -1,3 +1,5 @@
 Pillow
 numpy
 sounddevice
+ollama
+chromadb

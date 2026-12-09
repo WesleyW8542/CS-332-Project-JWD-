@@ -63,6 +63,41 @@ This mode opens with a demo super-user for testing the admin controls. The **Add
 
 To try reopening an account, click **Reopen account**, enter `demo-suspended`, and deposit more than $0.50. This demo account starts at −$0.50. Account balances and status reset when the app closes.
 
+
+## Chatbot setup
+
+The chatbot uses Ollama, Chroma, and local bookstore information. Answers are labeled `RAG` when retrieved from local information and `LLM` when generated from general model knowledge.
+
+Install and open Ollama, then download the required models:
+
+```bash
+ollama pull llama3.2:3b
+ollama pull nomic-embed-text
+```
+
+Run a demo:
+
+```bash
+python -m bookstore --demo
+```
+
+Select **Chat assistant** in the desktop application.
+
+Current chatbot features:
+
+- Public store-information retrieval
+- Restricted team information for super-users
+- Exact book lookup
+- Semantic book recommendations
+- General Ollama fallback
+- Role-based access checks
+- `RAG` and `LLM` source labels
+
+Super-users can add knowledge through **Store and team info**. Detailed book descriptions improve semantic recommendations.
+
+The current semantic vector index is designed for the small demo catalog. Persistent and batched indexing is still needed for the complete Gutenberg catalog.
+
+
 ## Code guide
 
 | File | Starting point |
@@ -80,5 +115,8 @@ To try reopening an account, click **Reopen account**, enter `demo-suspended`, a
 | `image_search.py` | Matching against stored covers and interior images |
 | `review_ui.py` | Ratings, reviews, prohibited words, and order lists |
 | `gutenberg.py` | Download and parse the official catalog |
+| `ollama_provider.py` | Role authorization, RAG retrieval, catalog routing, and Ollama fallback |
+| `catalog_vectors.py` | Chroma semantic catalog indexing and search |
+| `chat_ui.py` | Desktop chatbot window and background response handling |
 
-The chatbot and Ollama/RAG integration are pending. The [Phase II design report](Phase-II-Design-Report.md) maps workflows to the team’s diagrams.
+The initial UC-05 chatbot and Ollama/RAG integration are implemented. Persistent full-catalog vector indexing, account-aware private queries, and automated tests remain follow-up work.
