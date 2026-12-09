@@ -115,6 +115,7 @@ def run_window(store: Store, demo: bool, actor: Account | None) -> tuple[bool, A
             root,
             chat,
             chat_role,
+            actor,
         ),
     ).pack(side="left")
 

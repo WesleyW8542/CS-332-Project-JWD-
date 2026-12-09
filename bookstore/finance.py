@@ -4,14 +4,18 @@ Pure functions over the in-memory Store so they can be unit tested and
 called from the chat layer without any UI or Ollama dependency.
 """
 
+import re
 from dataclasses import dataclass
 
 from .models import Account, Role
 from .storage import Store
 
-FINANCE_KEYWORDS = (
-    "finance", "financial", "revenue", "sales", "income", "profit",
-    "earnings", "fines", "money", "report",
+# Deliberately narrow: public policy questions such as "what is the fine for
+# overspending" or "how do I add money" must not be treated as finance reports.
+FINANCE_QUERY = re.compile(
+    r"\b(?:financ(?:e|es|ial)|revenue|profits?|earnings|"
+    r"(?:total|store|net|gross) (?:sales|income|revenue)|"
+    r"sales (?:figures|report|numbers|total)|fines collected|balances held)\b"
 )
 
 
@@ -37,8 +41,7 @@ def money(cents: int) -> str:
 
 
 def is_finance_question(question: str) -> bool:
-    text = question.casefold()
-    return any(word in text for word in FINANCE_KEYWORDS)
+    return FINANCE_QUERY.search(question.casefold().replace("\u2019", "'")) is not None
 
 
 def build_report(store: Store, actor: Account, top_n: int = 3) -> FinanceReport:

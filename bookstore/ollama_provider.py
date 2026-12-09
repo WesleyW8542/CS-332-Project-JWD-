@@ -9,6 +9,7 @@ from . import money
 from .accounts import Accounts
 from .catalog import Catalog
 from .catalog_vectors import CatalogVectorSearch
+from .finance import build_report, format_report, is_finance_question
 from .models import Account, Book, Role
 from .storage import Store
 
@@ -30,6 +31,7 @@ PUBLIC_INTENT = (
     "Questions about bookstore opening hours, books, authors, prices, and store policies.",
     "Questions about customer accounts, balances, discounts, purchases, reviews, warnings, and suspensions.",
 )
+FINANCE_DENIED = "Only the super-user may access the finance report."
 OTHER_ACCOUNT = re.compile(
     r"\b(?:another|someone else's|other)\s+(?:customer|user|person|account|balance|orders?|purchases?)\b|"
     r"\b(?!(?:customer|user|person|account|store)'s)\w+'s\s+(?:account|balance|orders?|purchases?|warnings?)\b|"
@@ -139,6 +141,10 @@ class OllamaChatProvider:
     def authorize(self, role: Role, question: str, account: Account | None = None) -> None:
         self._validate_account(role, account)
         normalized = question.casefold().replace("’", "'")
+        if is_finance_question(normalized):
+            if role is not Role.ADMIN:
+                raise PermissionError(FINANCE_DENIED)
+            return
         if self._check_private_question(role, normalized, account) or role is Role.ADMIN:
             return
 
@@ -212,6 +218,11 @@ class OllamaChatProvider:
     ) -> str | None:
         self._validate_account(role, account)
         normalized = question.casefold().replace("’", "'")
+        if is_finance_question(normalized):
+            if role is not Role.ADMIN:
+                raise PermissionError(FINANCE_DENIED)
+            actor = account or Account("session-admin", Role.ADMIN)
+            return format_report(build_report(self.store, actor))
         fields = self._check_private_question(role, normalized, account)
         if fields and account is not None:
             return self._account_answer(account, fields)
