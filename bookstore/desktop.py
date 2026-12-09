@@ -355,6 +355,7 @@ def run_window(store: Store, demo: bool, actor: Account | None) -> tuple[bool, A
         book = add_book_dialog(root, catalog, actor)
         if book is None:
             return
+        chat.provider.catalog_search.invalidate()
         refresh_filters()
         reset_filters()
         query.delete(0, tk.END)
