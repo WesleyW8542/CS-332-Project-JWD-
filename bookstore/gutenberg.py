@@ -8,7 +8,7 @@ from .models import Book
 
 
 CATALOG_PATH = Path(__file__).resolve().parent.parent / "pg_catalog.csv"
-CATALOG_URL = "https://gutenberg.pglaf.org/cache/epub/feeds/pg_catalog.csv"
+CATALOG_URL = "https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv"
 REQUIRED_COLUMNS = {"Text#", "Type", "Issued", "Title", "Authors", "Bookshelves"}
 
 

@@ -26,11 +26,11 @@ class Authentication:
 
 
 class ChatProvider(Protocol):
-    def authorize(self, role: Role, question: str) -> None:
+    def authorize(self, role: Role, question: str, account: Account | None = None) -> None:
         """Reject requests for information outside the role's permissions."""
         ...
 
-    def retrieve(self, role: Role, question: str) -> str | None:
+    def retrieve(self, role: Role, question: str, account: Account | None = None) -> str | None:
         """Return an answer from permitted local material when relevant."""
         ...
 
@@ -40,15 +40,20 @@ class ChatProvider(Protocol):
 
 
 class Chat:
-    def __init__(self, provider: ChatProvider):
+    def __init__(self, provider: ChatProvider, *, account: Account | None = None):
         self.provider = provider
+        self.account = account
 
-    def answer(self, role: Role, question: str) -> ChatAnswer:
+    def answer(self, role: Role, question: str, account: Account | None = None) -> ChatAnswer:
         question = question.strip()
         if not question:
             raise ValueError("Enter a question.")
-        self.provider.authorize(role, question)
-        local_answer = self.provider.retrieve(role, question)
+        if account is None and self.account is not None:
+            account = self.account
+            role = account.role
+        context = {"account": account} if account is not None else {}
+        self.provider.authorize(role, question, **context)
+        local_answer = self.provider.retrieve(role, question, **context)
         if local_answer is not None:
             return ChatAnswer(local_answer, "RAG")
         return ChatAnswer(self.provider.generate(role, question), "LLM")

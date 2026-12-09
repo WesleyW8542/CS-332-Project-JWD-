@@ -1,11 +1,14 @@
 ﻿from .image_search import rank_images
+from collections.abc import Callable
+
 from .models import Account, Book, Role
 from .storage import Store
 
 
 class Catalog:
-    def __init__(self, store: Store):
+    def __init__(self, store: Store, *, on_change: Callable[[], None] | None = None):
         self.store = store
+        self.on_change = on_change
 
     def browse(
         self, category: str = "", author: str = "", year: int | None = None
@@ -43,6 +46,8 @@ class Catalog:
         if self.store.local_catalog is not None:
             self.store.local_catalog.save(book)
         self.store.books[book.id] = book
+        if self.on_change is not None:
+            self.on_change()
 
     def recommendations(self, account: Account | None = None) -> list[Book]:
         customer_id = None

@@ -1,0 +1,116 @@
+from contextlib import ExitStack
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from bookstore.accounts import Accounts
+from bookstore.integrations import Chat
+from bookstore.models import Account, Book, Role
+from bookstore.ollama_provider import OllamaChatProvider
+from bookstore.storage import demo_store
+
+
+class OllamaChatProviderTests(unittest.TestCase):
+    def setUp(self):
+        contexts = ExitStack()
+        self.addCleanup(contexts.close)
+        self.store = demo_store()
+        self.customer = self.store.accounts["demo-customer"]
+        self.provider = OllamaChatProvider(self.store)
+        self.chat = Chat(self.provider)
+        self.embed = contexts.enter_context(patch("bookstore.ollama_provider.embed"))
+        self.generate = contexts.enter_context(patch("bookstore.ollama_provider.chat"))
+
+    def test_customer_answers_use_only_the_current_account_and_no_model(self):
+        Accounts(self.store).checkout(self.customer.id, "B001")
+        other = Account("another-reader", Role.VIP, balance_cents=7555)
+        self.store.accounts[other.id] = other
+        Accounts(self.store).checkout(other.id, "B002")
+        self.store.warnings[self.customer.id] = 2
+
+        question = "What are my balance, order history, and warnings?"
+        answer = self.chat.answer(Role.CUSTOMER, question, self.customer)
+        self.assertEqual(answer.source, "RAG")
+        self.assertIn("$4.00", answer.text)
+        self.assertIn("Pride and Prejudice", answer.text)
+        self.assertIn("2 warnings", answer.text)
+        self.assertNotIn("Frankenstein", answer.text)
+        self.embed.assert_not_called()
+        self.generate.assert_not_called()
+
+    def test_personal_questions_require_an_active_and_enrolled_customer(self):
+        for role in Role:
+            with self.subTest(role=role), self.assertRaises(PermissionError):
+                self.chat.answer(role, "What is my balance?")
+        with self.assertRaises(PermissionError):
+            self.chat.answer(Role.CUSTOMER, "What is my balance?", Account(self.customer.id, Role.CUSTOMER))
+        with self.assertRaises(PermissionError):
+            self.chat.answer(Role.ADMIN, "What is the team name?", self.customer)
+        with self.assertRaises(PermissionError):
+            self.chat.answer(Role.CUSTOMER, "What is another customer's balance?", self.customer)
+        self.customer.suspended = True
+        with self.assertRaises(PermissionError):
+            self.chat.answer(Role.CUSTOMER, "What is my balance?", self.customer)
+        self.generate.assert_not_called()
+        self.embed.assert_not_called()
+
+    def test_bound_desktop_chat_observes_vip_promotion_and_session_changes(self):
+        chat = Chat(self.provider, account=self.customer)
+        self.customer.role = Role.VIP
+        answer = chat.answer(Role.CUSTOMER, "What is my account status?")
+        self.assertIn("VIP customer", answer.text)
+        self.customer.suspended = True
+        with self.assertRaises(PermissionError):
+            chat.answer(Role.VIP, "What is my balance?")
+
+    def test_team_notes_are_only_visible_as_admin(self):
+        self.store.team_info = "Team name: INTERNAL-TEAM-NOTE"
+        for role in (Role.VISITOR, Role.CUSTOMER, Role.VIP):
+            with self.subTest(role=role), self.assertRaises(PermissionError):
+                self.chat.answer(role, "Who built this bookstore?")
+        self.assertIn("INTERNAL-TEAM-NOTE", self.chat.answer(Role.ADMIN, "What is the team name?").text)
+        self.embed.assert_not_called()
+        self.generate.assert_not_called()
+
+    def test_document_and_query_embeddings_are_reused_and_store_edits_take_effect(self):
+        self.store.store_info = "Open on Mondays."
+        self.store.team_info = "Restricted team text."
+
+        def embed(*, model, input):
+            def vector(text):
+                if "requesting the project team" in text or "who built" in text:
+                    return [0.0, 1.0]
+                return [1.0, 0.0]
+            values = input if isinstance(input, list) else [input]
+            return SimpleNamespace(embeddings=[vector(text) for text in values])
+
+        self.embed.side_effect = embed
+        question = "When is the shop open?"
+        for _ in range(2):
+            self.assertEqual(self.chat.answer(Role.VISITOR, question).text, "Open on Mondays.")
+        self.assertEqual(self.embed.call_count, 3)
+        self.store.store_info = "Open on Tuesdays."
+        self.assertEqual(self.chat.answer(Role.VISITOR, question).text, "Open on Tuesdays.")
+        self.assertEqual(self.embed.call_count, 5)
+        self.assertNotIn("Restricted team text.", repr(self.embed.call_args_list))
+        self.generate.assert_not_called()
+
+    def test_exact_lookup_prefers_the_longest_title_and_shows_vip_price(self):
+        book = Book("longer", "Frankenstein Reimagined", "Demo Author", "Fiction", 2000, 800)
+        self.store.books[book.id] = book
+        self.store.team_info = ""
+        self.customer.role = Role.VIP
+        answer = self.chat.answer(Role.VIP, "Who wrote Frankenstein Reimagined?", self.customer)
+        self.assertIn("Frankenstein Reimagined by Demo Author", answer.text)
+        self.assertIn("VIP price: $7.20", answer.text)
+        self.embed.assert_not_called()
+
+    def test_general_fallback_sends_no_local_records(self):
+        self.store.store_info = ""
+        self.store.team_info = ""
+        self.generate.return_value = SimpleNamespace(message=SimpleNamespace(content="General answer"))
+        answer = self.chat.answer(Role.CUSTOMER, "Why is the sky blue?", self.customer)
+        self.assertEqual(answer.source, "LLM")
+        messages = self.generate.call_args.kwargs["messages"]
+        self.assertEqual(messages[-1]["content"], "Why is the sky blue?")
+        self.assertNotIn(self.customer.id, repr(messages))

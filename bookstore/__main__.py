@@ -13,6 +13,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Smart Bookstore")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--sync-gutenberg", action="store_true", help="Download the official catalog")
+    mode.add_argument("--index-gutenberg", action="store_true",
+                      help="Prepare the persistent chatbot catalog index with Ollama")
     mode.add_argument("--demo", action="store_true", help="Use the sample catalog to test checkout")
     mode.add_argument("--demo-vip", action="store_true", help="Try checkout as a VIP customer")
     mode.add_argument("--demo-admin", action="store_true", help="Try adding books as a super-user")
@@ -30,13 +32,31 @@ def main() -> None:
         if args.demo_admin or not demo:
             store.local_catalog = LocalCatalog()
             store.books.update(store.local_catalog.load())
-        if not demo:
+        if not demo and not args.index_gutenberg:
             store.activity = Activity()
             store.activity.load(store)
     except FileNotFoundError:
         parser.exit(1, "Catalog missing. Run python -m bookstore --sync-gutenberg first.\n")
     except (OSError, ValueError, csv.Error, sqlite3.Error) as error:
         parser.exit(1, f"Could not prepare the catalog: {error}\n")
+
+    if args.index_gutenberg:
+        from chromadb.errors import ChromaError
+        from ollama import ResponseError
+
+        from .catalog_vectors import INDEX_PATH, CatalogVectorSearch
+
+        def show_progress(done: int, total: int) -> None:
+            if done == total or done % 1024 == 0:
+                print(f"Embedded {done:,} of {total:,} new or updated titles.", flush=True)
+
+        try:
+            print(f"Preparing the chatbot index for {len(store.books):,} titles…", flush=True)
+            CatalogVectorSearch(store, INDEX_PATH).build(show_progress)
+        except (OSError, ValueError, ChromaError, ResponseError) as error:
+            parser.exit(1, f"Could not prepare the chatbot index: {error}\n")
+        print(f"Chatbot index ready for {len(store.books):,} titles.")
+        return
 
     if args.provision_admin:
         from .voice import PHRASE, VoiceClassifier, record_sample
@@ -62,6 +82,7 @@ def main() -> None:
         actor = store.accounts.get("demo-customer")
         if args.demo_admin:
             actor = Account("demo-admin", Role.ADMIN)
+            store.accounts[actor.id] = actor
             suspended = Account("demo-suspended", Role.CUSTOMER, balance_cents=-50, suspended=True)
             store.accounts[suspended.id] = suspended
         elif args.demo_vip:

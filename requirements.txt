@@ -3,3 +3,4 @@ numpy
 sounddevice
 ollama
 chromadb
+filelock
