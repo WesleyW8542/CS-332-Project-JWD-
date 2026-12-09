@@ -21,6 +21,20 @@ ERROR_FG = "#a02e20"
 LLM_BADGE = "#7a5b12"
 
 WELCOME = "Ask about books, store policies, or recommendations."
+INPUT_HINT = "Enter to send  \u00b7  Shift+Enter for a new line"
+
+# (button label, question sent) pairs shown while the conversation is empty.
+COMMON_EXAMPLES = (
+    ("Recommend a book", "Can you recommend a science fiction book?"),
+    ("Store hours", "What are the store hours?"),
+)
+VISITOR_EXAMPLE = ("Becoming VIP", "How does a customer become a VIP?")
+ADMIN_EXAMPLE = ("Our team", "Who is on the team?")
+
+
+def example_questions(role: Role) -> tuple[tuple[str, str], ...]:
+    """Starter questions for the empty chat; team info is super-user only."""
+    return COMMON_EXAMPLES + ((ADMIN_EXAMPLE if role is Role.ADMIN else VISITOR_EXAMPLE),)
 
 # Only one chat window may exist at a time.
 _open_window: tk.Toplevel | None = None
@@ -60,7 +74,7 @@ def show_chat(
     _open_window = window
     window.title("Bookstore Assistant")
     window.geometry("680x580")
-    window.minsize(520, 420)
+    window.minsize(620, 500)
     window.configure(background=PAPER)
     window.transient(parent)
 
@@ -94,6 +108,7 @@ def show_chat(
     scrollbar.pack(side="right", fill="y")
     transcript = tk.Text(
         transcript_frame,
+        height=8,  # small base size so the input row always fits; it expands
         wrap="word",
         state="disabled",
         padx=14,
@@ -153,6 +168,14 @@ def show_chat(
         font=("Segoe UI", 8, "bold"),
     )
     transcript.tag_configure(
+        "copy_link",
+        foreground=FOREST,
+        font=("Segoe UI", 8, "underline"),
+        lmargin1=4,
+        lmargin2=4,
+        spacing1=2,
+    )
+    transcript.tag_configure(
         "notice",
         foreground=MUTED,
         font=("Segoe UI", 10, "italic"),
@@ -175,9 +198,36 @@ def show_chat(
         length=90,
     )
 
+    examples = ttk.Frame(body)
+    ttk.Label(examples, text="Try asking:", style="Muted.TLabel").pack(
+        side="left", padx=(0, 8)
+    )
+    for label, example in example_questions(role):
+        ttk.Button(
+            examples,
+            text=label,
+            command=lambda value=example: ask_example(value),
+        ).pack(side="left", padx=(0, 6))
+
     input_row = ttk.Frame(body)
     input_row.pack(fill="x", pady=(4, 0))
-    question = ttk.Entry(input_row)
+    question = tk.Text(
+        input_row,
+        height=3,
+        width=10,  # small base width; it expands so Send stays visible
+        wrap="word",
+        padx=8,
+        pady=6,
+        background=WHITE,
+        foreground=INK,
+        insertbackground=INK,
+        relief="flat",
+        borderwidth=0,
+        highlightthickness=1,
+        highlightbackground=BORDER,
+        highlightcolor=FOREST,
+        font=("Segoe UI", 10),
+    )
     question.pack(side="left", fill="x", expand=True)
     send_button = ttk.Button(
         input_row,
@@ -185,7 +235,10 @@ def show_chat(
         style="Accent.TButton",
         command=lambda: submit(),
     )
-    send_button.pack(side="left", padx=(8, 0))
+    send_button.pack(side="left", padx=(8, 0), anchor="s")
+    ttk.Label(body, text=INPUT_HINT, style="Muted.TLabel").pack(
+        anchor="w", pady=(4, 0)
+    )
 
     responses: Queue = Queue()
     busy = False
@@ -193,6 +246,8 @@ def show_chat(
     dots = 0
     poll_job = None
     dots_job = None
+    flash_job = None
+    copy_count = 0
 
     def show_welcome() -> None:
         transcript.configure(state="normal")
@@ -220,8 +275,48 @@ def show_chat(
         transcript.insert("end", "\n", f"{side}_head")
         transcript.insert("end", text, body_tag)
         transcript.insert("end", "\n")
+        if kind == "assistant":
+            add_copy_link(text)
         transcript.configure(state="disabled")
         transcript.see("end")
+
+    def add_copy_link(text: str) -> None:
+        nonlocal copy_count
+        copy_count += 1
+        tag = f"copy_{copy_count}"
+        transcript.insert("end", "Copy answer", ("copy_link", tag))
+        transcript.insert("end", "\n")
+        transcript.tag_bind(tag, "<Button-1>", lambda _e, value=text: copy_text(value))
+        transcript.tag_bind(tag, "<Enter>", lambda _e: transcript.configure(cursor="hand2"))
+        transcript.tag_bind(tag, "<Leave>", lambda _e: transcript.configure(cursor="xterm"))
+
+    def copy_text(value: str) -> None:
+        nonlocal flash_job
+        window.clipboard_clear()
+        window.clipboard_append(value)
+        status.set("Copied to clipboard")
+        if flash_job is not None:
+            window.after_cancel(flash_job)
+        flash_job = window.after(1500, clear_flash)
+
+    def clear_flash() -> None:
+        nonlocal flash_job
+        flash_job = None
+        if not busy:
+            status.set("")
+
+    def read_question() -> str:
+        return question.get("1.0", "end-1c").strip()
+
+    def show_examples() -> None:
+        examples.pack(fill="x", pady=(8, 0), before=status_row)
+
+    def ask_example(value: str) -> None:
+        if busy:
+            return
+        question.delete("1.0", "end")
+        question.insert("1.0", value)
+        submit()
 
     def animate_status() -> None:
         nonlocal dots, dots_job
@@ -302,10 +397,11 @@ def show_chat(
         nonlocal poll_job
         if busy:
             return
-        text = question.get().strip()
+        text = read_question()
         if not text:
             return
-        question.delete(0, tk.END)
+        question.delete("1.0", "end")
+        examples.pack_forget()
         add_message("user", "You", text)
         set_busy(True)
         Thread(
@@ -327,13 +423,26 @@ def show_chat(
         transcript.delete("1.0", "end")
         transcript.configure(state="disabled")
         show_welcome()
+        show_examples()
         question.focus_set()
+
+    def on_enter(_event) -> str:
+        submit()
+        return "break"
+
+    def on_shift_enter(_event) -> str:
+        question.insert("insert", "\n")
+        return "break"
+
+    def on_tab(_event) -> str:
+        question.tk_focusNext().focus_set()
+        return "break"
 
     def on_destroy(event) -> None:
         global _open_window
         if event.widget is not window:
             return
-        for job in (poll_job, dots_job):
+        for job in (poll_job, dots_job, flash_job):
             if job is not None:
                 try:
                     window.after_cancel(job)
@@ -343,6 +452,10 @@ def show_chat(
             _open_window = None
 
     window.bind("<Destroy>", on_destroy)
-    question.bind("<Return>", submit)
+    question.bind("<Return>", on_enter)
+    question.bind("<KP_Enter>", on_enter)
+    question.bind("<Shift-Return>", on_shift_enter)
+    question.bind("<Tab>", on_tab)
     show_welcome()
+    show_examples()
     question.focus_set()
