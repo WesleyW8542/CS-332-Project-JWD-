@@ -210,6 +210,14 @@ class OllamaChatProvider:
                 raise PermissionError("Only the super-user may access team information.")
             return "\n".join(team_notes) if team_notes else "No team information has been entered."
 
+        try:
+            return self._retrieve_book_or_notes(role, question, normalized, team_notes)
+        except ResponseError as error:
+            raise self._model_error(error, self.EMBEDDING_MODEL) from error
+
+    def _retrieve_book_or_notes(
+        self, role: Role, question: str, normalized: str, team_notes: tuple[str, ...]
+    ) -> str | None:
         if book := self._exact_book(normalized):
             return self._describe_book(book, role)
 
@@ -224,7 +232,7 @@ class OllamaChatProvider:
                 if catalog_matches:
                     return self._describe_book(catalog_matches[0], role)
             if self.catalog_search.indexing:
-                return "The catalog is still being indexed. Try a title search or ask again shortly."
+                raise ValueError("The catalog is still being indexed. Try a title search or ask again shortly.")
 
         passages = self._lines(self.store.store_info) + team_notes
         if passages:
@@ -233,15 +241,24 @@ class OllamaChatProvider:
                 return passages[index]
         return None
 
+    @staticmethod
+    def _model_error(error: ResponseError, model: str) -> ValueError:
+        if error.status_code == 404:
+            return ValueError(f"Ollama model unavailable. Run ollama pull {model} and try again.")
+        return ValueError(f"Ollama could not answer: {error.error}")
+
     def generate(self, role: Role, question: str) -> str:
-        response = chat(
-            model=self.CHAT_MODEL,
-            messages=[
-                {"role": "system", "content": "You are a bookstore assistant. Answer general questions. "
-                 "You have no access to private accounts, store records, or team information."},
-                {"role": "user", "content": question},
-            ],
-        )
+        try:
+            response = chat(
+                model=self.CHAT_MODEL,
+                messages=[
+                    {"role": "system", "content": "You are a bookstore assistant. Answer general questions. "
+                     "You have no access to private accounts, store records, or team information."},
+                    {"role": "user", "content": question},
+                ],
+            )
+        except ResponseError as error:
+            raise self._model_error(error, self.CHAT_MODEL) from error
         if not response.message.content:
             raise ValueError("Ollama returned an empty answer.")
         return response.message.content

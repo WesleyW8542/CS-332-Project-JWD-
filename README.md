@@ -1,5 +1,5 @@
 ﻿# CS-332-Project-JWD-
-Desktop bookstore with Project Gutenberg titles, keyword and image search, personalized recommendations, voice sign-in, checkout, and reviews. Ollama chat and retrieval are planned.
+Desktop bookstore with Project Gutenberg titles, keyword and image search, personalized recommendations, voice sign-in, checkout, reviews, and an Ollama chat assistant.
 
 ## Run the bookstore
 

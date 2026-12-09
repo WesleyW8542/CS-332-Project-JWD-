@@ -49,6 +49,7 @@ class CatalogVectorSearch:
         self._build_lock = Lock()
         self._worker_lock = Lock()
         self._worker = None
+        self._build_error: Exception | None = None
         self._dirty = Event()
         self._dirty.set()
 
@@ -93,6 +94,7 @@ class CatalogVectorSearch:
                     lock = FileLock(str(self.index_path / "catalog.lock"))
                 with lock:
                     self._sync(self.store.books.copy(), progress)
+                self._build_error = None
             except BaseException:
                 self._dirty.set()
                 raise
@@ -147,7 +149,8 @@ class CatalogVectorSearch:
         try:
             while self._dirty.is_set():
                 self.build()
-        except Exception:
+        except Exception as error:
+            self._build_error = error
             logger.exception("Could not refresh the catalog vector index")
 
     @property
@@ -168,6 +171,8 @@ class CatalogVectorSearch:
         collection = self._get_collection()
         result_count = min(limit, collection.count())
         if not result_count:
+            if self._build_error is not None:
+                raise self._build_error
             return []
 
         if self._query_embedding is None:

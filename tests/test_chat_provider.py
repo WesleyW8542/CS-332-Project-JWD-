@@ -3,6 +3,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from ollama import ResponseError
+
 from bookstore.accounts import Accounts
 from bookstore.integrations import Chat
 from bookstore.models import Account, Book, Role
@@ -114,3 +116,15 @@ class OllamaChatProviderTests(unittest.TestCase):
         messages = self.generate.call_args.kwargs["messages"]
         self.assertEqual(messages[-1]["content"], "Why is the sky blue?")
         self.assertNotIn(self.customer.id, repr(messages))
+
+    def test_missing_models_report_how_to_recover(self):
+        error = ResponseError("model not found", 404)
+        self.embed.side_effect = error
+        with self.assertRaisesRegex(ValueError, "ollama pull nomic-embed-text"):
+            self.chat.answer(Role.VISITOR, "When is the shop open?")
+
+        self.store.store_info = ""
+        self.store.team_info = ""
+        self.generate.side_effect = error
+        with self.assertRaisesRegex(ValueError, "ollama pull llama3.2:3b"):
+            self.chat.answer(Role.VISITOR, "Why is the sky blue?")
