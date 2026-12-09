@@ -117,6 +117,17 @@ class OllamaChatProviderTests(unittest.TestCase):
         self.assertEqual(messages[-1]["content"], "Why is the sky blue?")
         self.assertNotIn(self.customer.id, repr(messages))
 
+    def test_recommendations_use_catalog_metadata_to_rerank_close_semantic_matches(self):
+        novel = Book("historical", "The Last Crown", "Demo Author", "Historical Novels", 1895, 800)
+        self.store.team_info = ""
+        matches = [(novel, 0.25), (self.store.books["B003"], 0.27)]
+        with patch.object(self.provider.catalog_search, "search", return_value=matches):
+            answer = self.chat.answer(
+                Role.VISITOR, "Recommend a science fiction novel involving time travel."
+            )
+        self.assertEqual(answer.source, "RAG")
+        self.assertIn("The Time Machine", answer.text)
+
     def test_missing_models_report_how_to_recover(self):
         error = ResponseError("model not found", 404)
         self.embed.side_effect = error

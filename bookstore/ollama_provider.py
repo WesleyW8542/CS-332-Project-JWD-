@@ -59,6 +59,10 @@ CATALOG_TERMS = set(
     "author authors book books essay essays fiction genre genres literature novel novels read reading "
     "recommend recommendation recommendations stories story".split()
 )
+CATALOG_REQUEST_WORDS = set(
+    "book books find involving novel novels read reading recommend recommendation recommendations "
+    "show suggest".split()
+)
 
 
 class OllamaChatProvider:
@@ -223,12 +227,19 @@ class OllamaChatProvider:
 
         question_words = set(re.findall(r"\w+", normalized))
         if question_words & CATALOG_TERMS:
-            matches = self.catalog_search.search(question, limit=1)
+            keywords = question_words - STOP_WORDS - CATALOG_REQUEST_WORDS
+            matches = self.catalog_search.search(question, limit=15)
             if matches:
-                return self._describe_book(matches[0][0], role)
-            keywords = sorted(question_words - STOP_WORDS - CATALOG_TERMS)
+                def score(match: tuple[Book, float]) -> float:
+                    book, distance = match
+                    metadata = f"{book.title} {book.author} {book.category} {book.description}"
+                    overlap = keywords.intersection(re.findall(r"\w+", metadata.casefold()))
+                    return distance - 0.03 * min(len(overlap), 3)
+
+                book, _ = min(matches, key=score)
+                return self._describe_book(book, role)
             if keywords:
-                catalog_matches = Catalog(self.store).search(" ".join(keywords))
+                catalog_matches = Catalog(self.store).search(" ".join(sorted(keywords)))
                 if catalog_matches:
                     return self._describe_book(catalog_matches[0], role)
             if self.catalog_search.indexing:
