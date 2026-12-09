@@ -4,7 +4,6 @@ import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from .catalog_vectors import INDEX_PATH
 from .chat_ui import show_chat
 from .integrations import Chat
 from .ollama_provider import OllamaChatProvider
@@ -59,22 +58,21 @@ def configure_styles(root: tk.Tk) -> None:
 
 
 def launch(store: Store, *, demo: bool = False, actor: Account | None = None) -> None:
-    provider = OllamaChatProvider(store, None if demo else INDEX_PATH)
     while True:
-        changed, actor = run_window(store, demo, actor, provider)
+        changed, actor = run_window(store, demo, actor)
         if not changed:
             return
 
 
-def run_window(
-    store: Store, demo: bool, actor: Account | None, provider: OllamaChatProvider
-) -> tuple[bool, Account | None]:
+def run_window(store: Store, demo: bool, actor: Account | None) -> tuple[bool, Account | None]:
     next_actor = actor
     session_changed = False
-    catalog = Catalog(store, on_change=provider.catalog_search.invalidate)
+    catalog = Catalog(store)
     accounts = Accounts(store)
     reviews = Reviews(store)
-    chat = Chat(provider, account=actor)
+    chat = Chat(
+    OllamaChatProvider(store)
+    )
 
     chat_role = (
         actor.role
@@ -357,6 +355,7 @@ def run_window(
         book = add_book_dialog(root, catalog, actor)
         if book is None:
             return
+        chat.provider.catalog_search.invalidate()
         refresh_filters()
         reset_filters()
         query.delete(0, tk.END)

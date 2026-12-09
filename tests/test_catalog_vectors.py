@@ -9,8 +9,8 @@ from unittest.mock import patch
 
 from bookstore.catalog import Catalog
 from bookstore.catalog_vectors import CatalogVectorSearch
-from bookstore.models import Book, Role
-from bookstore.storage import LocalCatalog, demo_store
+from bookstore.models import Account, Book, Role
+from bookstore.storage import LocalCatalog, Store
 
 
 def fake_embeddings(*, model, input):
@@ -23,7 +23,13 @@ class CatalogVectorSearchTests(unittest.TestCase):
     def setUp(self):
         contexts = ExitStack()
         self.addCleanup(contexts.close)
-        self.store = demo_store()
+        books = (
+            Book("B001", "The Voyage", "Author", "Adventure", 1872, 800),
+            Book("B002", "The Monster", "Author", "Horror", 1818, 650),
+            Book("B003", "The Time Machine", "Author", "Science fiction", 1895, 500),
+            Book("B004", "A Collection of Essays", "Author", "Essays", 1903, 700),
+        )
+        self.store = Store(books={book.id: book for book in books})
         self.path = Path(contexts.enter_context(TemporaryDirectory()))
         self.embed = contexts.enter_context(
             patch("bookstore.catalog_vectors.embed", side_effect=fake_embeddings)
@@ -47,6 +53,15 @@ class CatalogVectorSearchTests(unittest.TestCase):
         reopened.build()
         self.embed.assert_not_called()
         self.assertEqual(reopened.search("time travel", limit=1)[0][0].id, "B003")
+
+    def test_gutenberg_uses_persistent_index_by_default(self):
+        book = replace(self.store.books["B003"], id="PG-35")
+        store = Store(books={book.id: book})
+        with patch("bookstore.catalog_vectors.INDEX_PATH", self.path / "chroma_db"):
+            index = CatalogVectorSearch(store)
+            index.build()
+            self.assertTrue((index.index_path / "chroma.sqlite3").is_file())
+            self.assertEqual(index.collection.count(), 1)
 
     def test_refresh_upserts_new_and_changed_books_and_drops_removed_books(self):
         index = CatalogVectorSearch(self.store, self.path)
@@ -82,12 +97,12 @@ class CatalogVectorSearchTests(unittest.TestCase):
         index.build()
         self.embed.reset_mock()
 
-        admin = self.store.accounts["demo-customer"]
-        admin.role = Role.ADMIN
+        admin = Account("admin", Role.ADMIN)
         self.store.local_catalog = LocalCatalog(self.path / "books.sqlite3")
-        catalog = Catalog(self.store, on_change=index.invalidate)
+        catalog = Catalog(self.store)
         new = Book("new-book", "Time to Read", "Author", "Fiction", 2020, 800)
         catalog.add_book(admin, new)
+        index.invalidate()
 
         self.assertEqual(self.store.local_catalog.load()[new.id], new)
         matches = index.search("time", limit=4)

@@ -42,8 +42,9 @@ class OllamaChatProviderTests(unittest.TestCase):
 
     def test_personal_questions_require_an_active_and_enrolled_customer(self):
         for role in Role:
-            with self.subTest(role=role), self.assertRaises(PermissionError):
-                self.chat.answer(role, "What is my balance?")
+            for question in ("What is my balance?", "Show purchase history"):
+                with self.subTest(role=role, question=question), self.assertRaises(PermissionError):
+                    self.chat.answer(role, question)
         with self.assertRaises(PermissionError):
             self.chat.answer(Role.CUSTOMER, "What is my balance?", Account(self.customer.id, Role.CUSTOMER))
         with self.assertRaises(PermissionError):
@@ -56,21 +57,25 @@ class OllamaChatProviderTests(unittest.TestCase):
         self.generate.assert_not_called()
         self.embed.assert_not_called()
 
-    def test_bound_desktop_chat_observes_vip_promotion_and_session_changes(self):
-        chat = Chat(self.provider, account=self.customer)
+    def test_explicit_context_reads_current_account_and_checks_suspension(self):
         self.customer.role = Role.VIP
-        answer = chat.answer(Role.CUSTOMER, "What is my account status?")
+        answer = self.chat.answer(Role.VIP, "What is my account status?", account=self.customer)
         self.assertIn("VIP customer", answer.text)
+        Accounts(self.store).deposit(self.customer.id, 400)
+        self.assertIn("$16.00", self.chat.answer(Role.VIP, "Show balance", self.customer).text)
         self.customer.suspended = True
         with self.assertRaises(PermissionError):
-            chat.answer(Role.VIP, "What is my balance?")
+            self.chat.answer(Role.VIP, "What is my balance?", self.customer)
 
     def test_team_notes_are_only_visible_as_admin(self):
         self.store.team_info = "Team name: INTERNAL-TEAM-NOTE"
         for role in (Role.VISITOR, Role.CUSTOMER, Role.VIP):
-            with self.subTest(role=role), self.assertRaises(PermissionError):
-                self.chat.answer(role, "Who built this bookstore?")
-        self.assertIn("INTERNAL-TEAM-NOTE", self.chat.answer(Role.ADMIN, "What is the team name?").text)
+            for question in ("Who built this bookstore?", "Who is behind this app?"):
+                with self.subTest(role=role, question=question), self.assertRaises(PermissionError):
+                    self.chat.answer(role, question)
+        admin = Account("demo-admin", Role.ADMIN)
+        answer = self.chat.answer(Role.ADMIN, "What is the team name?", account=admin)
+        self.assertIn("INTERNAL-TEAM-NOTE", answer.text)
         self.embed.assert_not_called()
         self.generate.assert_not_called()
 
@@ -114,6 +119,7 @@ class OllamaChatProviderTests(unittest.TestCase):
         answer = self.chat.answer(Role.CUSTOMER, "Why is the sky blue?", self.customer)
         self.assertEqual(answer.source, "LLM")
         messages = self.generate.call_args.kwargs["messages"]
+        self.assertIn("books, reading, or using a bookstore", messages[0]["content"])
         self.assertEqual(messages[-1]["content"], "Why is the sky blue?")
         self.assertNotIn(self.customer.id, repr(messages))
 

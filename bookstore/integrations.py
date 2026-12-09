@@ -40,17 +40,13 @@ class ChatProvider(Protocol):
 
 
 class Chat:
-    def __init__(self, provider: ChatProvider, *, account: Account | None = None):
+    def __init__(self, provider: ChatProvider):
         self.provider = provider
-        self.account = account
 
     def answer(self, role: Role, question: str, account: Account | None = None) -> ChatAnswer:
         question = question.strip()
         if not question:
             raise ValueError("Enter a question.")
-        if account is None and self.account is not None:
-            account = self.account
-            role = account.role
         context = {"account": account} if account is not None else {}
         self.provider.authorize(role, question, **context)
         local_answer = self.provider.retrieve(role, question, **context)

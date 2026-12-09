@@ -1,5 +1,5 @@
 ﻿# CS-332-Project-JWD-
-Desktop bookstore with Project Gutenberg titles, keyword and image search, personalized recommendations, voice sign-in, checkout, reviews, and an Ollama chat assistant.
+Desktop bookstore with Project Gutenberg titles, keyword and image search, personalized recommendations, voice sign-in, checkout, and reviews. Ollama chat and retrieval are planned.
 
 ## Run the bookstore
 
@@ -95,9 +95,7 @@ Current chatbot features:
 
 Super-users can add knowledge through **Store and team info**. Detailed book descriptions improve semantic recommendations.
 
-Signed-in customers can ask **What is my balance?**, **What is my purchase history?**, or **How many warnings do I have?** The assistant reads these answers directly from the signed-in account.
-
-For a Gutenberg demo, run `python -m bookstore --sync-gutenberg` followed by `python -m bookstore --index-gutenberg` with Ollama running. The first index build can take several minutes. It saves completed batches locally and reuses them on the next run. The desktop can also build the index in the background when you first ask for a catalog recommendation. Demo modes use their own sample catalog and skip the full Gutenberg build.
+The current semantic vector index is designed for the small demo catalog. Persistent and batched indexing is still needed for the complete Gutenberg catalog.
 
 
 ## Code guide
@@ -121,4 +119,4 @@ For a Gutenberg demo, run `python -m bookstore --sync-gutenberg` followed by `py
 | `catalog_vectors.py` | Chroma semantic catalog indexing and search |
 | `chat_ui.py` | Desktop chatbot window and background response handling |
 
-Run the chatbot backend tests with `python -m unittest discover -s tests -t .`. The tests use mocked Ollama responses.
+The initial UC-05 chatbot and Ollama/RAG integration are implemented. Persistent full-catalog vector indexing, account-aware private queries, and automated tests remain follow-up work.

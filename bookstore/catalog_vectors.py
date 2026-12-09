@@ -17,7 +17,7 @@ from ollama import embed
 from .models import Book
 from .storage import Store
 
-INDEX_PATH = Path(__file__).resolve().parent.parent / ".bookstore_vectors"
+INDEX_PATH = Path(__file__).resolve().parent.parent / "chroma_db"
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
 
@@ -30,7 +30,7 @@ def _batches(items: Iterator[T], size: int) -> Iterator[list[T]]:
 class CatalogVectorSearch:
     EMBEDDING_MODEL = "nomic-embed-text"
     MAX_DISTANCE = 0.45
-    BATCH_SIZE = 64
+    BATCH_SIZE = 100
     BACKGROUND_THRESHOLD = 250
     # Change the collection version when the document format or embedding model changes.
     COLLECTION_NAME = "catalog-nomic-embed-text-v1"
@@ -42,6 +42,8 @@ class CatalogVectorSearch:
         query_embedding: Callable[[str], list[float]] | None = None,
     ):
         self.store = store
+        if index_path is None and any(book_id.startswith("PG-") for book_id in store.books):
+            index_path = INDEX_PATH
         self.index_path = index_path
         self._query_embedding = query_embedding
         self.collection = None
@@ -81,7 +83,7 @@ class CatalogVectorSearch:
         """Schedule a refresh after the catalog acquires a new book."""
         self._dirty.set()
 
-    def build(self, progress: Callable[[int, int], None] | None = None) -> None:
+    def build(self) -> None:
         """Save completed batches so the next run can reuse them."""
         with self._build_lock:
             if not self._dirty.is_set():
@@ -93,15 +95,13 @@ class CatalogVectorSearch:
                     self.index_path.mkdir(parents=True, exist_ok=True)
                     lock = FileLock(str(self.index_path / "catalog.lock"))
                 with lock:
-                    self._sync(self.store.books.copy(), progress)
+                    self._sync(self.store.books.copy())
                 self._build_error = None
             except BaseException:
                 self._dirty.set()
                 raise
 
-    def _sync(
-        self, books: dict[str, Book], progress: Callable[[int, int], None] | None
-    ) -> None:
+    def _sync(self, books: dict[str, Book]) -> None:
         collection = self._get_collection()
         indexed = {}
         page_size = 1000
@@ -119,8 +119,7 @@ class CatalogVectorSearch:
             if indexed.get(book.id) != digest:
                 changed.append((book.id, document, digest))
 
-        total = len(changed)
-        for offset, batch in enumerate(_batches(iter(changed), self.BATCH_SIZE)):
+        for batch in _batches(iter(changed), self.BATCH_SIZE):
             ids, documents, digests = zip(*batch)
             response = embed(
                 model=self.EMBEDDING_MODEL,
@@ -132,8 +131,6 @@ class CatalogVectorSearch:
                 embeddings=response.embeddings,
                 metadatas=[{"digest": digest} for digest in digests],
             )
-            if progress is not None:
-                progress(offset * self.BATCH_SIZE + len(batch), total)
 
         for batch in _batches(iter(indexed.keys() - books.keys()), page_size):
             collection.delete(ids=batch)

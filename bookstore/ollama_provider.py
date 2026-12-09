@@ -16,6 +16,8 @@ TEAM_QUERY = re.compile(
     r"\b(?:team (?:name|members?)|(?:project|development|bookstore) team|"
     r"(?:the|your|this|our) team|(?:the|your) (?:developers|contributors)|"
     r"who (?:built|created|designed|developed|worked on|made) .{0,50}"
+    r"(?:bookstore|app|application|software|project|system)|"
+    r"who (?:is|was) behind .{0,25}"
     r"(?:bookstore|app|application|software|project|system))\b"
 )
 TEAM_INTENT = (
@@ -54,6 +56,11 @@ PRIVATE_PREFIX = re.compile(
     r"\b(?:my|mine)\b|\b(?:what|which|how many|how much) .{0,30}\b(?:i|me)\b|"
     r"\bam i\b"
 )
+IMPLICIT_ACCOUNT_QUERY = re.compile(
+    r"(?:(?:please )?(?:show|list|display|check|view|give|tell)(?: me)? (?:the )?|"
+    r"(?:what is|what's) (?:the )?)?"
+    r"(?:account )?(?:balance|(?:purchase|order) history)[?!. ]*"
+)
 STOP_WORDS = set("a an and are about can do does for give how i in is me of on some the to want what who with".split())
 CATALOG_TERMS = set(
     "author authors book books essay essays fiction genre genres literature novel novels read reading "
@@ -63,6 +70,7 @@ CATALOG_REQUEST_WORDS = set(
     "book books find involving novel novels read reading recommend recommendation recommendations "
     "show suggest".split()
 )
+CUSTOMER_ROLES = {Role.CUSTOMER, Role.VIP}
 
 
 class OllamaChatProvider:
@@ -102,15 +110,15 @@ class OllamaChatProvider:
 
     @staticmethod
     def _account_fields(question: str) -> list[str]:
-        if not PRIVATE_PREFIX.search(question):
+        if not (PRIVATE_PREFIX.search(question) or IMPLICIT_ACCOUNT_QUERY.fullmatch(question)):
             return []
         return [field for field, pattern in ACCOUNT_FIELDS.items() if pattern.search(question)]
 
     def _validate_account(self, role: Role, account: Account | None) -> None:
         if account is not None and (
-            self.store.accounts.get(account.id) is not account
-            or account.suspended
+            account.suspended
             or account.role is not role
+            or (role in CUSTOMER_ROLES and self.store.accounts.get(account.id) is not account)
         ):
             raise PermissionError("Sign in with an active account to continue.")
 
@@ -120,7 +128,7 @@ class OllamaChatProvider:
         if OTHER_ACCOUNT.search(question):
             raise PermissionError("You can only access your own customer account.")
         fields = self._account_fields(question)
-        if fields and (account is None or role not in {Role.CUSTOMER, Role.VIP}):
+        if fields and (account is None or role not in CUSTOMER_ROLES):
             raise PermissionError("Sign in as a customer to see your own account information.")
         return fields
 
@@ -263,8 +271,10 @@ class OllamaChatProvider:
             response = chat(
                 model=self.CHAT_MODEL,
                 messages=[
-                    {"role": "system", "content": "You are a bookstore assistant. Answer general questions. "
-                     "You have no access to private accounts, store records, or team information."},
+                    {"role": "system", "content": "You are a bookstore assistant. Answer questions about "
+                     "books, reading, or using a bookstore. For unrelated questions, briefly steer the "
+                     "conversation back to those topics. You have no access to private accounts, "
+                     "store records, or team information."},
                     {"role": "user", "content": question},
                 ],
             )
