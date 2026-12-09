@@ -1,5 +1,5 @@
 ﻿# CS-332-Project-JWD-
-Desktop bookstore with Project Gutenberg titles, keyword and image search, personalized recommendations, voice sign-in, checkout, and reviews. Ollama chat and retrieval are planned.
+Desktop bookstore with Project Gutenberg titles, keyword and image search, personalized recommendations, voice sign-in, checkout, reviews, and an Ollama-powered chat assistant.
 
 ## Run the bookstore
 
@@ -45,7 +45,7 @@ Open `python -m bookstore` to browse Gutenberg as a visitor. To try checkout, us
 | Registered customer | `python -m bookstore --demo` |
 | VIP customer | `python -m bookstore --demo-vip` |
 
-Both demos start with the same four sample books and a fresh $12 balance without a Gutenberg download. The VIP demo shows and applies a 10% discount. For example, an $8.00 book costs $7.20. Add `--list-books` to a launch command to list the books in the terminal.
+Both demos start with the same sixteen sample books and a fresh $12 balance without a Gutenberg download. The VIP demo shows and applies a 10% discount. For example, an $8.00 book costs $7.20. Add `--list-books` to a launch command to list the books in the terminal.
 
 Click **Add funds** to make a demo deposit. If you confirm a purchase above your balance, the app charges the purchase price plus a $1 fine and suspends the resulting negative account.
 
@@ -83,6 +83,14 @@ python -m bookstore --demo
 
 Select **Chat assistant** in the desktop application.
 
+### Using the chat window
+
+- Type a question and press **Enter** or click **Send**. A "Thinking" indicator shows while the assistant answers, and the input is disabled until the answer arrives.
+- Your messages and the assistant's answers have different colors and alignment. Each message shows a timestamp, and assistant answers carry a `RAG` or `LLM` badge.
+- Access-denied, Ollama-unavailable, and other error messages appear in red. The window stays usable after an error.
+- **Clear conversation** empties the transcript. An answer that is still loading when you clear is discarded.
+- Only one chat window opens at a time. Clicking **Chat assistant** again brings the open window to the front.
+
 Current chatbot features:
 
 - Public store-information retrieval
@@ -92,6 +100,7 @@ Current chatbot features:
 - General Ollama fallback
 - Role-based access checks
 - `RAG` and `LLM` source labels
+- Scrolling chat window with a thinking indicator, timestamps, and a clear button
 
 Super-users can add knowledge through **Store and team info**. Detailed book descriptions improve semantic recommendations.
 
@@ -117,6 +126,6 @@ The current semantic vector index is designed for the small demo catalog. Persis
 | `gutenberg.py` | Download and parse the official catalog |
 | `ollama_provider.py` | Role authorization, RAG retrieval, catalog routing, and Ollama fallback |
 | `catalog_vectors.py` | Chroma semantic catalog indexing and search |
-| `chat_ui.py` | Desktop chatbot window and background response handling |
+| `chat_ui.py` | Desktop chat window: styled and timestamped messages, thinking indicator, clear button, single-window handling, and background responses |
 
-The initial UC-05 chatbot and Ollama/RAG integration are implemented. Persistent full-catalog vector indexing, account-aware private queries, and automated tests remain follow-up work.
+UC-05 (chat) is implemented, including the chat window described above. Refreshing the vector index after a super-user adds a book, persistent full-catalog vector indexing, account-aware private queries, and automated tests remain follow-up work.

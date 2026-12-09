@@ -13,7 +13,7 @@
 
 ### System Overview
 
-The desktop bookstore brings together the Gutenberg catalog, locally added books, customer checkout, reviews, and super-user management. The desktop sends catalog, account, and review actions to `Catalog`, `Accounts`, and `Reviews`. These services share the working `Store`. The local catalog and account activity are stored in separate SQLite files. `Authentication` checks the session account against a microphone-based voice classifier; the chat classes are reserved for the Ollama/RAG phase.
+The desktop bookstore brings together the Gutenberg catalog, locally added books, customer checkout, reviews, and super-user management. The desktop sends catalog, account, and review actions to `Catalog`, `Accounts`, and `Reviews`. These services share the working `Store`. The local catalog and account activity are stored in separate SQLite files. `Authentication` checks the session account against a microphone-based voice classifier; `Chat` sends each question through `OllamaChatProvider`, which checks role access, retrieves matching store and catalog information with Chroma, and falls back to a local Ollama model.
 
 ### Collaboration Class Diagram
 ![Smart Bookstore class diagram](./diagrams/class-diagram.png)
@@ -28,13 +28,13 @@ The numbers match the team’s existing diagram exports. Alternate and exception
 | UC-02 Browse | Choose a category, author, or year, then open a title. Selecting a title records a view. | No matches gives an empty state. Visitors can open details and contribute to overall activity. | [Sequence](diagrams/useCase2.svg) |
 | UC-03 Search | Search by keywords, JPEG/PNG, or both. Image results rank by similarity against locally available references. | An unreadable image gives feedback. No matches leaves the search criteria available. | [Keyword](diagrams/useCase3.svg), [image](diagrams/useCase3_2.svg) |
 | UC-04 Recommendations | Return the top three based on personal activity for RC/VC and overall activity for VS/SU. | An RC/VC without history gets overall results. A small catalog returns fewer than three. | [Personal](diagrams/useCase4.svg), [overall](diagrams/useCase4_2.svg) |
-| UC-05 Chat | Planned. Check role access, retrieve relevant local material, and label the answer RAG or LLM. | Planned. Reject restricted queries and report an unavailable provider. | [RAG](diagrams/useCase5.svg), [LLM](diagrams/useCase5_2.svg) |
+| UC-05 Chat | Implemented. Check role access, retrieve relevant local material, and label the answer RAG or LLM. The chat window shows a thinking indicator, timestamped messages, a RAG or LLM badge, and a Clear conversation button, and opens only one window at a time. | Implemented. Restricted team questions from non-super-users are rejected with an access-denied message. An unavailable Ollama service or any other failure appears as an error message, and the chat stays usable. | [RAG](diagrams/useCase5.svg), [LLM](diagrams/useCase5_2.svg) |
 | UC-06 Purchase | Show the price and ask for confirmation, then record the purchase and debit the balance. VIPs receive 10% off. | Cancel leaves the balance alone. As shown in the team diagram, confirmed underfunded purchases charge the price plus a $1 fine and suspend the account if the resulting balance is negative. | [Petri net](diagrams/PN_UC6.svg), [normal](diagrams/useCase6.svg), [underfunded](diagrams/useCase6_2.svg) |
 | UC-07 Account and deposits | An active customer views balance, purchase history and warnings, then deposits a positive amount. | Invalid deposits leave the balance alone. A suspended customer needs a super-user to reopen the account. | [Sequence](diagrams/useCase7.svg) |
 | UC-08 Ratings and reviews | Submit 1–5 stars and a comment. Mask prohibited terms, weight verified purchases at 2×, and derive the order-list status. | More than three prohibited words blocks the review and records a warning. | [Petri net](diagrams/PN_UC8.svg), [submission](diagrams/useCase8.svg), [order lists](diagrams/useCase8_2.svg) |
 | UC-09 Account status | Promote an eligible RC to VC. An SU can reopen a suspended account as RC with a deposit that restores a positive balance. | An RC with three warnings is suspended and a VC with three warnings is demoted. An insufficient reopening deposit leaves the account suspended. | [Petri net](diagrams/PN_UC9.svg), [status checks](diagrams/useCase9.svg), [reopening](diagrams/useCase9_2.svg) |
 | UC-10 Add book | An SU enters bibliographic details and price, optionally attaches a JPEG/PNG cover, and saves. | Invalid fields or an unreadable cover produce feedback. Cancel leaves the catalog alone. | [Sequence](diagrams/useCase10.svg) |
-| UC-11 Store and team information | An SU updates store and team notes and maintains the prohibited-word list. | The editing controls are restricted to an active SU. A failed save keeps the previous information. Retrieval indexing is scheduled for the chat phase. | [Sequence](diagrams/useCase11.svg) |
+| UC-11 Store and team information | An SU updates store and team notes and maintains the prohibited-word list. | The editing controls are restricted to an active SU. A failed save keeps the previous information. The chat assistant reads the current store and team notes when it answers. The catalog index is built once per session and does not yet refresh when a book is added. | [Sequence](diagrams/useCase11.svg) |
 | Creative feature | Select a title and choose **Find similar books** to see up to five matches ranked by category and author. | If no similar titles exist, the catalog shows an empty state. | See the sequence diagram below. |
 
 ### Creative feature sequence
@@ -61,7 +61,7 @@ sequenceDiagram
 
 ### Implementation choices reflected in the code
 
-The voice path is implemented for UC-01. The class diagram also shows a face path and raw sample paths. The app stores only derived voice features in the local activity database and does not implement face capture. Monetary fields use integer cents. Browse history stores an aggregate count per viewer and title. Purchase records separately preserve timestamps, amounts, and fines. Store/team notes and prohibited terms persist now; the RAG indexing step stays in UC-05. Gutenberg entries link to their free ebook pages, and checkout applies to local paid entries.
+The voice path is implemented for UC-01. The class diagram also shows a face path and raw sample paths. The app stores only derived voice features in the local activity database and does not implement face capture. Monetary fields use integer cents. Browse history stores an aggregate count per viewer and title. Purchase records separately preserve timestamps, amounts, and fines. Store/team notes and prohibited terms persist now; the chat assistant (UC-05) reads them when it answers. Gutenberg entries link to their free ebook pages, and checkout applies to local paid entries.
 
 ## 3. E-R Diagram
 
@@ -308,7 +308,7 @@ Reviews.update_taboo_term(actor, term, remove) -> None
   If remove is true, discard the term if present, otherwise add it to the set
 ```
 
-#### Voice authentication and planned chat
+#### Voice authentication and chat
 
 ```text
 BiometricClassifier.identify(modality, sample) -> account ID or None
@@ -359,16 +359,28 @@ Chat.answer(role, question) -> ChatAnswer
   Otherwise request a generated answer and return it with source LLM
 
 ChatProvider.authorize(role, question) -> None or access error
-  Planned provider: classify the requested data and check role permissions
+  Ollama provider: pass a super-user immediately
+  For other roles, embed the question and compare it with descriptions of restricted team information and with public store passages
+  Raise an access error when the closest match is restricted team information within the distance limit
   Deny restricted information before retrieval or generation
 
 ChatProvider.retrieve(role, question) -> string or None
-  Planned provider: search role-permitted store and team passages
-  Return a grounded answer when relevant or None when no passage meets the relevance rule
+  Ollama provider: return a book summary when a catalog title appears in the question
+  For book-related questions return the closest catalog match from the Chroma index
+  Otherwise search the role-permitted store passages, plus team notes for a super-user, with Chroma
+  Return the closest passage within the distance limit or None when no passage meets the relevance rule
 
 ChatProvider.generate(role, question) -> string or provider error
-  Planned provider: send the allowed question and public instructions to local Ollama
+  Ollama provider: send the allowed question to the local llama3.2:3b model
   Return the generated answer or surface a service failure to the chat screen
+
+show_chat(parent, chat, role) -> UI
+  If a chat window is already open, bring it to the front and return
+  Otherwise open a window with a scrolling transcript, an input field, a Send button, and a Clear conversation button
+  On send, show the question with a timestamp, disable the input, and show a thinking indicator
+  Ask the chat service in a background thread and show the answer with its timestamp and a RAG or LLM badge
+  Show access, availability, validation, or unexpected errors as error messages and re-enable the input
+  On Clear conversation, empty the transcript and discard any answer that is still pending
 ```
 
 #### Local storage and rollback
