@@ -66,6 +66,29 @@ class FinanceReportTests(unittest.TestCase):
         self.assertTrue(is_finance_question("show me the FINANCE report"))
         self.assertFalse(is_finance_question("Recommend a mystery novel"))
 
+    def test_public_policy_questions_are_not_finance_questions(self):
+        for question in (
+            "What is the fine if my balance is too low?",
+            "How do I add money to my account?",
+            "What is my balance?",
+            "Recommend your best sellers",
+            "Do you sell Moby-Dick?",
+            "How does a customer become a VIP?",
+        ):
+            with self.subTest(question=question):
+                self.assertFalse(is_finance_question(question))
+
+    def test_finance_phrasings_are_detected(self):
+        for question in (
+            "What's the store's revenue?",
+            "Show total sales",
+            "Give me the financial report",
+            "How much did we collect in fines collected this month?",
+            "Are we making a profit?",
+        ):
+            with self.subTest(question=question):
+                self.assertTrue(is_finance_question(question))
+
 
 if __name__ == "__main__":
     unittest.main()

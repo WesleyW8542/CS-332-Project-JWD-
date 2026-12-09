@@ -5,7 +5,7 @@ from threading import Thread
 from tkinter import ttk
 
 from .integrations import Chat
-from .models import Role
+from .models import Account, Role
 
 # Colors follow the palette used in desktop.configure_styles.
 INK = "#172d2a"
@@ -64,6 +64,7 @@ def show_chat(
     parent: tk.Misc,
     chat: Chat,
     role: Role,
+    account: Account | None = None,
 ) -> None:
     global _open_window
 
@@ -365,7 +366,7 @@ def show_chat(
 
     def ask_in_background(text: str, ticket: int) -> None:
         try:
-            answer = chat.answer(role, text)
+            answer = chat.answer(role, text, account)
         except PermissionError as error:
             result = ("error", "Access denied", str(error), None)
         except ConnectionError:

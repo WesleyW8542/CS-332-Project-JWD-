@@ -100,11 +100,13 @@ Current chatbot features:
 - General Ollama fallback
 - Role-based access checks
 - `RAG` and `LLM` source labels
-- Scrolling chat window with a thinking indicator, timestamps, and a clear button
+- Private answers about your own balance, purchases, and warnings for signed-in customers
+- Super-user finance report covering revenue, fines, purchases, top sellers, and suspended accounts
+- Chat window with a thinking indicator, timestamps, a scrollbar, a clear button, example questions, a Copy answer link, and Shift+Enter for new lines
 
 Super-users can add knowledge through **Store and team info**. Detailed book descriptions improve semantic recommendations.
 
-The current semantic vector index is designed for the small demo catalog. Persistent and batched indexing is still needed for the complete Gutenberg catalog.
+The semantic vector index is stored on disk in `chroma_db/` (ignored by Git), is built in batches, and reuses stored vectors on later runs, so the complete Gutenberg catalog is not re-embedded each time. When a super-user saves a book, only the new title is indexed.
 
 
 ## Code guide
@@ -128,4 +130,4 @@ The current semantic vector index is designed for the small demo catalog. Persis
 | `catalog_vectors.py` | Chroma semantic catalog indexing and search |
 | `chat_ui.py` | Desktop chat window: styled and timestamped messages, thinking indicator, clear button, single-window handling, and background responses |
 
-UC-05 (chat) is implemented, including the chat window described above. Refreshing the vector index after a super-user adds a book, persistent full-catalog vector indexing, account-aware private queries, and automated tests remain follow-up work.
+UC-05 (chat) is implemented, including the chat window described above, account-aware private answers, the super-user finance report, persistent catalog indexing that updates when a book is added, and automated tests. Run the tests with `python -m unittest discover -s tests -t .`.
