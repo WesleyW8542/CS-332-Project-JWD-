@@ -14,14 +14,17 @@ class Reviews:
             raise PermissionError("Sign in as an active customer to post a review.")
         return account
 
+    def has_reviewed(self, reviewer_id: str, book_id: str) -> bool:
+        return any(review.book_id == book_id and review.reviewer_id == reviewer_id
+                   for review in self.store.reviews)
+
     def submit(self, reviewer_id: str, book_id: str, stars: int, comment: str) -> Review:
         account = self.reviewer(reviewer_id)
         if book_id not in self.store.books:
             raise ValueError("Book does not exist.")
         if type(stars) is not int or not 1 <= stars <= 5:
             raise ValueError("Choose between one and five stars.")
-        if any(review.book_id == book_id and review.reviewer_id == account.id
-               for review in self.store.reviews):
+        if self.has_reviewed(account.id, book_id):
             raise ValueError("You have already reviewed this book.")
 
         taboo_words = [
