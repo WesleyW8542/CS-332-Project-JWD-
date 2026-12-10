@@ -18,7 +18,7 @@ The sync command needs an internet connection and saves `pg_catalog.csv` on your
 
 ### Later launches
 
-Run `.\.venv\Scripts\python.exe -m bookstore` to reuse your local catalog. The shorter `python` commands below assume you have activated the environment or selected it in VS Code. Search and browse work offline. The year filter uses the ebook release year for Gutenberg titles and the publication year for locally added books. **Open free ebook** opens the title’s page in your browser. Run the sync command again whenever you want to refresh the catalog.
+Run `.\.venv\Scripts\python.exe -m bookstore` to reuse your local catalog. The shorter `python` commands below assume you have activated the environment with `.\.venv\Scripts\Activate.ps1` (the prompt then starts with `(.venv)`) or selected it in VS Code. If you see `No module named 'ollama'`, the environment is not active. If PowerShell blocks the activation script, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once. Search and browse work offline. The year filter uses the ebook release year for Gutenberg titles and the publication year for locally added books. **Read free ebook** (or **Read** on a cover) opens the title’s page in your browser. Run the sync command again whenever you want to refresh the catalog.
 
 ### Sign in and register
 
@@ -30,7 +30,7 @@ The main app saves account balances, purchase receipts, recommendations, ratings
 
 Use **Search by image** to select a JPEG or PNG. Text in the search box narrows the image matches. An SU can attach a searchable cover in **Add book**. For Gutenberg covers or interior images, put reference files under `book_images/` with names such as `PG-84.jpg` or `PG-84__figure.png`, using the ebook ID from its Gutenberg page. Image search covers the entries for which you have reference images.
 
-Select a book for **Ratings and reviews** or **Find similar books**. Super-users can edit **Prohibited words**, inspect **Order lists**, or update **Store and team info**. **My account** shows the balance, warnings, and purchase history.
+Select a book for **Ratings & reviews** or **Similar books**. Super-users open the **Admin tools** menu to edit **Prohibited words**, inspect **Order lists**, or update **Store and team info**. **My account** shows the balance, warnings, and purchase history.
 
 ### Recommendations
 
@@ -55,13 +55,13 @@ Click **Add funds** to make a demo deposit. If you confirm a purchase above your
 python -m bookstore --demo-admin
 ```
 
-1. Click **Add book**.
+1. Open **Admin tools** and choose **Add book**.
 2. Enter a title, author, category, publication year, and price in dollars, such as `9.50`.
 3. Click **Save book**. The app displays the new entry, and you can find it using search or browse.
 
-This mode opens with a demo super-user for testing the admin controls. The **Add book** button is available to active super-users. Books you save are stored in `local_catalog.sqlite3` and appear on later launches in super-user demo mode and in the main catalog. Git ignores this database, so each computer keeps its own additions.
+This mode opens with a demo super-user for testing the admin controls. The **Admin tools** menu is available to active super-users. Books you save are stored in `local_catalog.sqlite3` and appear on later launches in super-user demo mode and in the main catalog. Git ignores this database, so each computer keeps its own additions.
 
-To try reopening an account, click **Reopen account**, enter `demo-suspended`, and deposit more than $0.50. This demo account starts at −$0.50. Account balances and status reset when the app closes.
+To try reopening an account, open **Admin tools**, choose **Reopen account**, enter `demo-suspended`, and deposit more than $0.50. This demo account starts at −$0.50. Account balances and status reset when the app closes.
 
 
 ## Chatbot setup
@@ -94,8 +94,8 @@ Select **Chat assistant** in the desktop application.
 - Type a question and press **Enter** or click **Send**. A "Thinking" indicator shows while the assistant answers, and the input is disabled until the answer arrives.
 - Your messages and the assistant's answers have different colors and alignment. Each message shows a timestamp, and assistant answers carry a `RAG` or `LLM` badge.
 - Access-denied, Ollama-unavailable, and other error messages appear in red. The window stays usable after an error.
-- **Clear conversation** empties the transcript. An answer that is still loading when you clear is discarded.
-- The assistant opens beside the catalog so you can keep browsing. **Close** brings back the book preview. Reopen the assistant to continue the conversation.
+- **Clear** empties the transcript. An answer that is still loading when you clear is discarded.
+- The assistant opens beside the catalog so you can keep browsing. **Close** (or **Esc**) brings back the book details. Reopen the assistant to continue the conversation.
 
 Current chatbot features:
 
@@ -126,6 +126,8 @@ The semantic vector index is stored on disk in `chroma_db/` (ignored by Git), is
 | `reviews.py` | Ratings, purchaser weighting, taboo terms, warnings, and order status |
 | `integrations.py` | Authentication and role-aware RAG/LLM interfaces |
 | `__main__.py` and `desktop.py` | Terminal commands and desktop interface |
+| `theme.py` | Colors, ttk styles, and shared widgets (rounded buttons, scrolling frames) |
+| `cover_art.py` and `cover_fetch.py` | Cover images: real covers downloaded in the background and cached, with generated covers as a fallback |
 | `admin.py` | Super-user book entry, cover attachment, and store/team information |
 | `activity.py` | Transactional local account and activity storage |
 | `auth_ui.py` and `voice.py` | Microphone enrollment and voice matching |
