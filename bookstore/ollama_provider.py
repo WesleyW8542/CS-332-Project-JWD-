@@ -5,7 +5,7 @@ import re
 import numpy as np
 from ollama import ResponseError, chat, embed
 
-from . import money
+from . import local_date, money
 from .accounts import Accounts
 from .catalog import Catalog
 from .catalog_vectors import CatalogVectorSearch
@@ -176,7 +176,7 @@ class OllamaChatProvider:
                 book = self.store.books.get(receipt.book_id)
                 title = book.title if book else receipt.book_id
                 fine = f" plus a {money(receipt.fine_cents)} fine" if receipt.fine_cents else ""
-                history.append(f"{receipt.purchased_at[:10]} · {title} · {money(receipt.price_cents)}{fine}")
+                history.append(f"{local_date(receipt.purchased_at)} · {title} · {money(receipt.price_cents)}{fine}")
             lines["history"] = "\n".join(history) if receipts else "You have no purchase history."
         return "\n".join(lines[field] for field in fields)
 
