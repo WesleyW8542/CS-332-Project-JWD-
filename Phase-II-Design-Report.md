@@ -28,7 +28,7 @@ The numbers match the team’s existing diagram exports. Alternate and exception
 | UC-02 Browse | Choose a category, author, or year, then open a title. Selecting a title records a view. | No matches gives an empty state. Visitors can open details and contribute to overall activity. | [Sequence](diagrams/useCase2.svg) |
 | UC-03 Search | Search by keywords, JPEG/PNG, or both. Image results rank by similarity against locally available references. | An unreadable image gives feedback. No matches leaves the search criteria available. | [Keyword](diagrams/useCase3.svg), [image](diagrams/useCase3_2.svg) |
 | UC-04 Recommendations | Return the top three based on personal activity for RC/VC and overall activity for VS/SU. | An RC/VC without history gets overall results. A small catalog returns fewer than three. | [Personal](diagrams/useCase4.svg), [overall](diagrams/useCase4_2.svg) |
-| UC-05 Chat | Implemented. Check role access, retrieve relevant local material, and label the answer RAG or LLM. The chat window shows a thinking indicator, timestamped messages, a RAG or LLM badge, and a Clear conversation button, and opens only one window at a time. Signed-in customers can ask about their own balance, purchases, and warnings, and the super-user can ask for a finance report. | Implemented. Restricted team questions from non-super-users are rejected with an access-denied message. Finance-report questions from any other role are rejected the same way, and private account questions require a signed-in customer. An unavailable Ollama service or any other failure appears as an error message, and the chat stays usable. | [RAG](diagrams/useCase5.svg), [LLM](diagrams/useCase5_2.svg) |
+| UC-05 Chat | Implemented. Check role access, retrieve relevant local material, and label the answer RAG or LLM. The assistant opens docked beside the catalog and shows example questions, a thinking indicator, timestamped messages, a RAG or LLM badge, a Copy answer link, and a Clear button. Signed-in customers can ask about their own balance, purchases, and warnings, and the super-user can ask for a finance report. | Implemented. Restricted team questions from non-super-users are rejected with an access-denied message. Finance-report questions from any other role are rejected the same way, and private account questions require a signed-in customer. An unavailable Ollama service or any other failure appears as an error message, and the chat stays usable. | [RAG](diagrams/useCase5.svg), [LLM](diagrams/useCase5_2.svg) |
 | UC-06 Purchase | Show the price and ask for confirmation, then record the purchase and debit the balance. VIPs receive 10% off. | Cancel leaves the balance alone. As shown in the team diagram, confirmed underfunded purchases charge the price plus a $1 fine and suspend the account if the resulting balance is negative. | [Petri net](diagrams/PN_UC6.svg), [normal](diagrams/useCase6.svg), [underfunded](diagrams/useCase6_2.svg) |
 | UC-07 Account and deposits | An active customer views balance, purchase history and warnings, then deposits a positive amount. | Invalid deposits leave the balance alone. A suspended customer needs a super-user to reopen the account. | [Sequence](diagrams/useCase7.svg) |
 | UC-08 Ratings and reviews | A signed-in RC or VC submits 1–5 stars and a comment, once per title. Mask prohibited terms, weight verified purchases at 2×, and derive the order-list status. | More than three prohibited words blocks the review and records a warning. Visitors, super-users, and suspended accounts can read reviews but not post them. A second review of the same title is rejected. | [Petri net](diagrams/PN_UC8.svg), [submission](diagrams/useCase8.svg), [order lists](diagrams/useCase8_2.svg) |
@@ -381,13 +381,29 @@ ChatProvider.generate(role, question) -> string or provider error
   Ollama provider: send the allowed question to the local llama3.2:3b model
   Return the generated answer or surface a service failure to the chat screen
 
-show_chat(parent, chat, role, account) -> UI
-  If a chat window is already open, bring it to the front and return
-  Otherwise open a window with a scrolling transcript, example questions, a multi-line input field (Enter sends, Shift+Enter adds a line), a Send button, and a Clear conversation button
-  On send, show the question with a timestamp, disable the input, and show a thinking indicator
-  Ask the chat service in a background thread with the signed-in account and show the answer with its timestamp, a RAG or LLM badge, and a Copy answer link
-  Show access, availability, validation, or unexpected errors as error messages and re-enable the input
-  On Clear conversation, empty the transcript and discard any answer that is still pending
+example_questions(role) -> list of (label, question)
+  Return the recommendation and store-hours examples
+  Add the team question for an SU, otherwise the VIP question
+
+build_chat_panel(dock, chat, role, account, close) -> focus function
+  Build the docked assistant with Clear and Close, a scrolling transcript, example questions,
+    a multi-line input field (Enter sends, Shift+Enter adds a line), and a Send button
+  Show the welcome note and the examples, then return a function that focuses the input
+    and fills in an editable draft question
+
+build_chat_panel.submit() -> UI
+  Ignore blank input or a pending answer
+  Show the question with a timestamp, hide the examples, disable the input, and show a thinking indicator
+  Ask the chat service in a background thread with the signed-in account
+
+build_chat_panel.check_response() -> UI
+  Poll for the background answer and discard answers from before the last Clear
+  Show the answer with its timestamp, a RAG or LLM badge, and a Copy answer link
+  Show access, Ollama-unavailable, validation, or unexpected errors as error messages
+  Re-enable the input
+
+build_chat_panel.clear_conversation() -> UI
+  Discard any pending answer, empty the transcript, and show the welcome note and examples again
 ```
 
 #### Local storage and rollback
