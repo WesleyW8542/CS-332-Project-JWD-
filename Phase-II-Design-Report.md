@@ -74,9 +74,9 @@ erDiagram
     BOOK ||--o{ PURCHASE : recorded_for
     ACCOUNT o|--o{ BOOK_VIEW : generates
     BOOK ||--o{ BOOK_VIEW : receives
-    ACCOUNT o|--o{ REVIEW : writes
+    ACCOUNT ||--o{ REVIEW : writes
     BOOK ||--o{ REVIEW : receives
-    ACCOUNT o|--o| WARNING_COUNT : accumulates
+    ACCOUNT ||--o| WARNING_COUNT : accumulates
     BOOK {
         string id PK
         string title
@@ -115,14 +115,14 @@ erDiagram
     }
     REVIEW {
         int activity_position PK
-        string reviewer_id
+        string reviewer_id FK
         string book_id FK
         int stars
         string comment
         boolean verified_purchase
     }
     WARNING_COUNT {
-        string reviewer_id PK
+        string reviewer_id PK, FK
         int count
     }
     PROHIBITED_TERM {
@@ -144,8 +144,8 @@ erDiagram
 | VoiceProfile | PK/FK `account_id`; three feature vectors |
 | Purchase | PK `id`; FK `account_id`, FK `book_id`, UTC purchase time, price cents, fine cents |
 | BookView | Composite key `viewer_id` and `book_id`; count. The visitor key identifies the local visitor role. |
-| Review | Logical key `activity_position` (the position in the review list), reviewer ID, FK `book_id`, stars, masked comment, verified-purchase flag |
-| WarningCount | PK `reviewer_id`; count |
+| Review | Logical key `activity_position` (the position in the review list), FK `reviewer_id` (an RC or VC account), FK `book_id`, stars, masked comment, verified-purchase flag. The pair `reviewer_id` and `book_id` is unique, because a customer reviews a title once. |
+| WarningCount | PK/FK `reviewer_id`; count |
 | ProhibitedTerm | PK normalized term |
 | StoreInformation | Singleton with logical key `activity_id` equal to 1, store notes, and team notes |
 
