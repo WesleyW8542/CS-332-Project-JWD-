@@ -83,13 +83,19 @@ python -m bookstore --demo
 
 Select **Chat assistant** in the desktop application.
 
-### Using the chat window
+### Browsing and using the chat assistant
+
+- The bookstore opens on a cover grid: recommendations, top-rated titles, and the rest of the collection, 24 at a time with **Show more books**. Use the nav bar for **All books**, **Recommendations**, **Top rated**, and **Categories**.
+- Narrow any view with the sidebar filters (category, free or for sale, author, year), the category chips under the title, or **Sort by**. The grid and list buttons switch between covers and a table.
+- Select a book to open its details panel with price, rating, and actions. Press **Esc** or the close button to hide it, and **Ctrl+F** to jump to the search box.
+- Select **Ask the assistant about it** to open the assistant with an editable question about the selected title.
+- Real covers are downloaded in the background from Open Library, with the Project Gutenberg cover as a fallback, and cached in `cover_cache/` (ignored by Git). Only the title and author are sent. A generated cover shows until the download finishes or when no cover exists. Set the environment variable `BOOKSTORE_COVERS=off` to keep the app offline.
 
 - Type a question and press **Enter** or click **Send**. A "Thinking" indicator shows while the assistant answers, and the input is disabled until the answer arrives.
 - Your messages and the assistant's answers have different colors and alignment. Each message shows a timestamp, and assistant answers carry a `RAG` or `LLM` badge.
 - Access-denied, Ollama-unavailable, and other error messages appear in red. The window stays usable after an error.
 - **Clear conversation** empties the transcript. An answer that is still loading when you clear is discarded.
-- Only one chat window opens at a time. Clicking **Chat assistant** again brings the open window to the front.
+- The assistant opens beside the catalog so you can keep browsing. **Close** brings back the book preview. Reopen the assistant to continue the conversation.
 
 Current chatbot features:
 
@@ -128,6 +134,6 @@ The semantic vector index is stored on disk in `chroma_db/` (ignored by Git), is
 | `gutenberg.py` | Download and parse the official catalog |
 | `ollama_provider.py` | Role authorization, RAG retrieval, catalog routing, and Ollama fallback |
 | `catalog_vectors.py` | Chroma semantic catalog indexing and search |
-| `chat_ui.py` | Desktop chat window: styled and timestamped messages, thinking indicator, clear button, single-window handling, and background responses |
+| `chat_ui.py` | Docked chat panel with timestamped messages, a thinking indicator, conversation controls, and background responses |
 
-UC-05 (chat) is implemented, including the chat window described above, account-aware private answers, the super-user finance report, persistent catalog indexing that updates when a book is added, and automated tests. Run the tests with `python -m unittest discover -s tests -t .`.
+UC-05 (chat) includes the docked assistant, account-aware private answers, the super-user finance report, persistent catalog indexing that updates when a book is added, and automated tests. Run the tests with `python -m unittest discover -s tests -t .`.

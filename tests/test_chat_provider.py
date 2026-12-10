@@ -23,6 +23,15 @@ class OllamaChatProviderTests(unittest.TestCase):
         self.embed = contexts.enter_context(patch("bookstore.ollama_provider.embed"))
         self.generate = contexts.enter_context(patch("bookstore.ollama_provider.chat"))
 
+    def test_similar_book_prompt_returns_other_catalog_titles(self):
+        self.store.team_info = ""
+        answer = self.chat.answer(Role.VISITOR, 'Recommend books similar to "Pride and Prejudice".')
+        self.assertEqual(answer.source, "RAG")
+        self.assertIn("Jane Eyre", answer.text)
+        self.assertNotIn("- Pride and Prejudice", answer.text)
+        self.embed.assert_not_called()
+        self.generate.assert_not_called()
+
     def test_customer_answers_use_only_the_current_account_and_no_model(self):
         Accounts(self.store).checkout(self.customer.id, "B001")
         other = Account("another-reader", Role.VIP, balance_cents=7555)

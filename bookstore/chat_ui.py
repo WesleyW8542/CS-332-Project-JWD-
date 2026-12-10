@@ -1,4 +1,5 @@
 import tkinter as tk
+from collections.abc import Callable
 from datetime import datetime
 from queue import Empty, Queue
 from threading import Thread
@@ -6,22 +7,16 @@ from tkinter import ttk
 
 from .integrations import Chat
 from .models import Account, Role
+from .theme import ACCENT, ACCENT_SOFT as USER_BG, BORDER, GREEN, INK, MUTED, WHITE
+from .theme import WARNING as ERROR_FG
+from .theme import autohide_scrollbar, text_box
 
-# Colors follow the palette used in desktop.configure_styles.
-INK = "#172d2a"
-MUTED = "#4b645c"
-FOREST = "#17493c"
-WHITE = "#ffffff"
-PAPER = "#fbfaf6"
-TRANSCRIPT_BG = "#efede5"
-BORDER = "#d8d4c6"
-USER_BG = "#cde5d8"
+TRANSCRIPT_BG = "#fbfaf6"
 ERROR_BG = "#f8e4e0"
-ERROR_FG = "#a02e20"
 LLM_BADGE = "#7a5b12"
 
-WELCOME = "Ask about books, store policies, or recommendations."
-INPUT_HINT = "Enter to send  \u00b7  Shift+Enter for a new line"
+WELCOME = "Find your next book or ask about the store."
+INPUT_HINT = "Enter to send  \u00b7  Shift+Enter for a new line  \u00b7  Esc to close"
 
 # (button label, question sent) pairs shown while the conversation is empty.
 COMMON_EXAMPLES = (
@@ -36,80 +31,47 @@ def example_questions(role: Role) -> tuple[tuple[str, str], ...]:
     """Starter questions for the empty chat; team info is super-user only."""
     return COMMON_EXAMPLES + ((ADMIN_EXAMPLE if role is Role.ADMIN else VISITOR_EXAMPLE),)
 
-# Only one chat window may exist at a time.
-_open_window: tk.Toplevel | None = None
-
-
-def _focus_existing_window(parent: tk.Misc) -> bool:
-    """Bring the open chat window to the front. Return True if one was open."""
-    global _open_window
-    if _open_window is None:
-        return False
-    try:
-        if _open_window.winfo_exists():
-            if _open_window.master is parent:
-                _open_window.deiconify()
-                _open_window.lift()
-                _open_window.focus_force()
-                return True
-            # Left over from a previous desktop session.
-            _open_window.destroy()
-    except tk.TclError:
-        pass
-    _open_window = None
-    return False
-
-
-def show_chat(
-    parent: tk.Misc,
+def build_chat_panel(
+    window: ttk.Frame,
     chat: Chat,
     role: Role,
-    account: Account | None = None,
-) -> None:
-    global _open_window
-
-    if _focus_existing_window(parent):
-        return
-
-    window = tk.Toplevel(parent)
-    _open_window = window
-    window.title("Bookstore Assistant")
-    window.geometry("680x580")
-    window.minsize(620, 500)
-    window.configure(background=PAPER)
-    window.transient(parent)
-
-    body = ttk.Frame(window, padding=(18, 16, 18, 14))
+    account: Account | None,
+    close: Callable[[], None],
+) -> Callable[[str], None]:
+    body = ttk.Frame(window, padding=10)
     body.pack(fill="both", expand=True)
 
     header = ttk.Frame(body)
     header.pack(fill="x")
+    # Pack the buttons first so the titles never squeeze them out.
+    ttk.Button(header, text="Close", style="Small.TButton", command=close).pack(
+        side="right", anchor="n"
+    )
+    ttk.Button(
+        header,
+        text="Clear",
+        style="Small.TButton",
+        command=lambda: clear_conversation(),
+    ).pack(side="right", anchor="n", padx=(0, 6))
     titles = ttk.Frame(header)
-    titles.pack(side="left")
+    titles.pack(side="left", fill="x", expand=True)
     ttk.Label(
         titles,
         text="Bookstore Assistant",
-        style="Section.TLabel",
+        style="PanelHeading.TLabel",
     ).pack(anchor="w")
     ttk.Label(
         titles,
-        text=f"Current role: {role.value}",
+        text=f"Local Ollama  \u00b7  {role.value[:1].upper() + role.value[1:]}",
         style="Muted.TLabel",
     ).pack(anchor="w", pady=(2, 0))
-    clear_button = ttk.Button(
-        header,
-        text="Clear conversation",
-        command=lambda: clear_conversation(),
-    )
-    clear_button.pack(side="right", anchor="n")
 
     transcript_frame = ttk.Frame(body)
     transcript_frame.pack(fill="both", expand=True, pady=(12, 0))
     scrollbar = ttk.Scrollbar(transcript_frame, orient="vertical")
-    scrollbar.pack(side="right", fill="y")
     transcript = tk.Text(
         transcript_frame,
-        height=8,  # small base size so the input row always fits; it expands
+        height=1,
         wrap="word",
         state="disabled",
         padx=14,
@@ -123,13 +85,14 @@ def show_chat(
         highlightcolor=BORDER,
         font=("Segoe UI", 10),
         spacing2=2,
-        yscrollcommand=scrollbar.set,
+        cursor="arrow",
     )
     scrollbar.configure(command=transcript.yview)
     transcript.pack(side="left", fill="both", expand=True)
+    transcript.configure(yscrollcommand=autohide_scrollbar(scrollbar, transcript))
 
     small = ("Segoe UI", 9)
-    for side, left, right in (("user", 90, 4), ("assistant", 4, 90)):
+    for side, left, right in (("user", 26, 4), ("assistant", 4, 26)):
         transcript.tag_configure(
             f"{side}_head",
             foreground=MUTED,
@@ -154,11 +117,11 @@ def show_chat(
         foreground=ERROR_FG,
         lmargin1=4,
         lmargin2=4,
-        rmargin=90,
+        rmargin=26,
     )
     transcript.tag_configure(
         "badge_rag",
-        background=FOREST,
+        background=GREEN,
         foreground=WHITE,
         font=("Segoe UI", 8, "bold"),
     )
@@ -170,7 +133,7 @@ def show_chat(
     )
     transcript.tag_configure(
         "copy_link",
-        foreground=FOREST,
+        foreground=ACCENT,
         font=("Segoe UI", 8, "underline"),
         lmargin1=4,
         lmargin2=4,
@@ -186,7 +149,7 @@ def show_chat(
     )
 
     status_row = ttk.Frame(body)
-    status_row.pack(fill="x", pady=(10, 0))
+    status_row.pack(fill="x", pady=(6, 0))
     status = tk.StringVar(window)
     ttk.Label(
         status_row,
@@ -200,35 +163,20 @@ def show_chat(
     )
 
     examples = ttk.Frame(body)
-    ttk.Label(examples, text="Try asking:", style="Muted.TLabel").pack(
-        side="left", padx=(0, 8)
-    )
-    for label, example in example_questions(role):
+    examples.columnconfigure((0, 1), weight=1, uniform="examples")
+    for index, (label, example) in enumerate(example_questions(role)):
         ttk.Button(
             examples,
             text=label,
+            style="Small.TButton",
             command=lambda value=example: ask_example(value),
-        ).pack(side="left", padx=(0, 6))
+        ).grid(row=index // 2, column=index % 2, sticky="ew",
+               padx=(0, 4) if index % 2 == 0 else 0, pady=(0, 4))
 
     input_row = ttk.Frame(body)
-    input_row.pack(fill="x", pady=(4, 0))
-    question = tk.Text(
-        input_row,
-        height=3,
-        width=10,  # small base width; it expands so Send stays visible
-        wrap="word",
-        padx=8,
-        pady=6,
-        background=WHITE,
-        foreground=INK,
-        insertbackground=INK,
-        relief="flat",
-        borderwidth=0,
-        highlightthickness=1,
-        highlightbackground=BORDER,
-        highlightcolor=FOREST,
-        font=("Segoe UI", 10),
-    )
+    input_row.pack(fill="x", pady=(2, 0))
+    # Small base width; it expands so Send stays visible.
+    question = text_box(input_row, height=3, width=10)
     question.pack(side="left", fill="x", expand=True)
     send_button = ttk.Button(
         input_row,
@@ -237,7 +185,7 @@ def show_chat(
         command=lambda: submit(),
     )
     send_button.pack(side="left", padx=(8, 0), anchor="s")
-    ttk.Label(body, text=INPUT_HINT, style="Muted.TLabel").pack(
+    ttk.Label(body, text=INPUT_HINT, style="Muted.TLabel", font=("Segoe UI", 9)).pack(
         anchor="w", pady=(4, 0)
     )
 
@@ -249,6 +197,7 @@ def show_chat(
     dots_job = None
     flash_job = None
     copy_count = 0
+    suggested_draft = ""
 
     def show_welcome() -> None:
         transcript.configure(state="normal")
@@ -308,6 +257,15 @@ def show_chat(
 
     def read_question() -> str:
         return question.get("1.0", "end-1c").strip()
+
+    def focus_question(draft: str) -> None:
+        nonlocal suggested_draft
+        if not busy:
+            if draft and read_question() in ("", suggested_draft):
+                question.delete("1.0", "end")
+                question.insert("1.0", draft)
+                suggested_draft = draft
+            question.focus_set()
 
     def show_examples() -> None:
         examples.pack(fill="x", pady=(8, 0), before=status_row)
@@ -440,7 +398,6 @@ def show_chat(
         return "break"
 
     def on_destroy(event) -> None:
-        global _open_window
         if event.widget is not window:
             return
         for job in (poll_job, dots_job, flash_job):
@@ -449,8 +406,6 @@ def show_chat(
                     window.after_cancel(job)
                 except tk.TclError:
                     pass
-        if _open_window is window:
-            _open_window = None
 
     window.bind("<Destroy>", on_destroy)
     question.bind("<Return>", on_enter)
@@ -459,4 +414,4 @@ def show_chat(
     question.bind("<Tab>", on_tab)
     show_welcome()
     show_examples()
-    question.focus_set()
+    return focus_question

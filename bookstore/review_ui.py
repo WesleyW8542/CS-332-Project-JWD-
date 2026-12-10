@@ -1,41 +1,61 @@
-﻿import sqlite3
+import sqlite3
 import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk
 
 from .models import Account, Book
 from .reviews import Reviews
+from .theme import MUTED, PAPER, text_box
+
+FULL_STAR, EMPTY_STAR = "★", "☆"
+STAR_CHOICES = tuple(
+    FULL_STAR * count + EMPTY_STAR * (5 - count) + f"  {count}" for count in range(1, 6)
+)
 
 
 def show_reviews(parent, service: Reviews, book: Book, reviewer_id: str) -> None:
     window = tk.Toplevel(parent)
     window.title(f"Reviews — {book.title}")
     window.transient(parent)
-    body = ttk.Frame(window, padding=16)
+    window.configure(background=PAPER)
+    body = ttk.Frame(window, padding=20)
     body.pack(fill="both", expand=True)
 
-    listing = tk.Text(body, width=56, height=9, wrap="word")
-    listing.pack(fill="both", expand=True)
+    ttk.Label(body, text=book.title, style="Section.TLabel", wraplength=440).pack(anchor="w")
     summary = tk.StringVar(window)
-    ttk.Label(body, textvariable=summary).pack(anchor="w")
-    ttk.Label(body, text="Stars").pack(anchor="w", pady=(8, 0))
-    stars = ttk.Combobox(body, values=(1, 2, 3, 4, 5), state="readonly")
-    stars.pack(anchor="w")
-    stars.set("5")
-    ttk.Label(body, text="Comment").pack(anchor="w", pady=(8, 0))
-    comment = tk.Text(body, width=56, height=4, wrap="word")
+    ttk.Label(body, textvariable=summary, style="Muted.TLabel").pack(anchor="w", pady=(2, 10))
+    listing = text_box(body, width=56, height=9, background="#fbfaf6", padx=12, pady=10,
+                       cursor="arrow")
+    listing.pack(fill="both", expand=True)
+    listing.tag_configure("stars", foreground="#b07d12", font=("Segoe UI", 11))
+    listing.tag_configure("verified", foreground=MUTED, font=("Segoe UI", 9))
+    listing.tag_configure("comment", spacing1=2, spacing3=12)
+    listing.tag_configure("empty", foreground=MUTED, font=("Segoe UI", 10, "italic"))
+
+    ttk.Label(body, text="Write a review", style="PanelHeading.TLabel").pack(anchor="w", pady=(16, 6))
+    star_row = ttk.Frame(body)
+    star_row.pack(anchor="w")
+    ttk.Label(star_row, text="Rating", style="Muted.TLabel").pack(side="left", padx=(0, 10))
+    stars = ttk.Combobox(star_row, values=STAR_CHOICES, state="readonly", width=16)
+    stars.pack(side="left")
+    stars.current(len(STAR_CHOICES) - 1)
+    ttk.Label(body, text="Comment", style="Muted.TLabel").pack(anchor="w", pady=(10, 4))
+    comment = text_box(body, width=56, height=4)
     comment.pack(fill="x")
     feedback = tk.StringVar(window)
-    ttk.Label(body, textvariable=feedback, wraplength=400).pack(anchor="w", pady=6)
+    feedback_label = ttk.Label(body, textvariable=feedback, wraplength=420)
+    feedback_label.pack(anchor="w", pady=6)
 
     def refresh() -> None:
         reviews = [review for review in service.store.reviews if review.book_id == book.id]
         listing.configure(state="normal")
         listing.delete("1.0", tk.END)
         if not reviews:
-            listing.insert("1.0", "No reviews yet.")
+            listing.insert("1.0", "No reviews yet. Be the first to share your thoughts.", "empty")
         for review in reviews:
-            verified = " · verified purchase" if review.verified_purchase else ""
-            listing.insert(tk.END, f"{review.stars}/5{verified}\n{review.comment}\n\n")
+            listing.insert(tk.END, FULL_STAR * review.stars + EMPTY_STAR * (5 - review.stars), "stars")
+            if review.verified_purchase:
+                listing.insert(tk.END, "   Verified purchase", "verified")
+            listing.insert(tk.END, f"\n{review.comment}\n", "comment")
         listing.configure(state="disabled")
         if reviews:
             weights = [2 if review.verified_purchase else 1 for review in reviews]
@@ -44,23 +64,33 @@ def show_reviews(parent, service: Reviews, book: Book, reviewer_id: str) -> None
         else:
             summary.set("0 ratings")
 
+    def report(message: str, ok: bool) -> None:
+        feedback_label.configure(style="Success.TLabel" if ok else "Warning.TLabel")
+        feedback.set(message)
+
     def submit() -> None:
+        rating = STAR_CHOICES.index(stars.get()) + 1
         try:
             with service.store.change_activity():
                 try:
-                    service.submit(reviewer_id, book.id, int(stars.get()), comment.get("1.0", "end-1c"))
+                    service.submit(reviewer_id, book.id, rating, comment.get("1.0", "end-1c"))
                 except (ValueError, PermissionError) as error:
-                    feedback.set(str(error))
+                    report(str(error), False)
                     return
         except sqlite3.Error as error:
-            feedback.set(str(error))
+            report(str(error), False)
             return
-        feedback.set("Review posted.")
+        report("Review posted.", True)
         comment.delete("1.0", tk.END)
         refresh()
 
-    ttk.Button(body, text="Post review", command=submit).pack(anchor="e")
+    actions = ttk.Frame(body)
+    actions.pack(fill="x")
+    ttk.Button(actions, text="Post review", style="Accent.TButton", command=submit).pack(side="right")
+    ttk.Button(actions, text="Close", command=window.destroy).pack(side="right", padx=(0, 8))
+    window.bind("<Escape>", lambda _event: window.destroy())
     refresh()
+    comment.focus_set()
     window.grab_set()
     parent.wait_window(window)
 

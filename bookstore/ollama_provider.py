@@ -242,6 +242,12 @@ class OllamaChatProvider:
         self, role: Role, question: str, normalized: str, team_notes: tuple[str, ...]
     ) -> str | None:
         if book := self._exact_book(normalized):
+            if normalized.startswith(("recommend books similar to ", "find books similar to ")):
+                matches = Catalog(self.store).read_alikes(book)
+                if not matches:
+                    return f"No similar titles were found in the catalog for {book.title}."
+                titles = "\n".join(f"- {match.title} by {match.author}" for match in matches)
+                return f"Similar books in the catalog for {book.title}:\n{titles}"
             return self._describe_book(book, role)
 
         question_words = set(re.findall(r"\w+", normalized))
