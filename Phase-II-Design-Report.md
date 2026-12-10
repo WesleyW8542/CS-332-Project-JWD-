@@ -670,6 +670,40 @@ BookstoreWindow.ask_assistant_about_book(similar) -> UI
   Open the assistant with an editable question about the selected book or similar books
 ```
 
+#### Covers and shared styles
+
+```text
+configure_styles(root) -> UI
+  Use the clam theme and set the shared fonts, colors, and spacing
+  Define styles for the top bar, navigation, cards, badges, buttons, tables, and feedback
+
+cover_image(parent, book, width, height) -> image
+  Try the stored cover, local reference images, and the downloaded cover in that order
+  Skip unreadable or oversized images and crop the first usable one to fill the card
+  Otherwise draw a generated cover with the title and author on a palette chosen from the book ID
+
+has_cover_image(book) -> boolean
+  Report whether a stored, local, or downloaded cover already exists
+
+cover_urls(book) -> list of URLs
+  Search Open Library by the short title and the first author, and use the first cover found
+  Add the Project Gutenberg cover for a Gutenberg ebook
+
+fetch_cover(book) -> cached path or None
+  Return the cached cover, or None if an earlier search found nothing
+  Download candidates up to 2 MiB and keep the first valid image of at least 40 by 40 pixels
+  Save it in cover_cache, or record that no cover exists
+
+CoverLoader.request(book, callback) -> None
+  Skip when covers are turned off, the cover is cached or known missing,
+    or three network failures have happened in a row
+  Otherwise download it on one of three worker threads
+
+CoverLoader.poll() -> UI
+  Every 150 ms, pass each downloaded cover to the waiting widgets on the Tk thread
+  Count consecutive network failures and reset the count after a success
+```
+
 #### Dialogs and administrative controls
 
 ```text
