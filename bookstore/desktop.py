@@ -674,7 +674,7 @@ class BookstoreWindow:
             self.count.set(f"{len(books):,} titles in the catalog")
         else:
             books = self.sorted_books(self.filtered(self.base_books))
-            self.count.set(f"{len(books):,} titles" if books else "No books match")
+            self.count.set(f"{len(books):,} title{'' if len(books) == 1 else 's'}" if books else "No books match")
         self.current_books = books
 
         if self.mode == "list" and self.view != "home":
