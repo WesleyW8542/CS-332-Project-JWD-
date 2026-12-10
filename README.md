@@ -28,7 +28,7 @@ The main app saves account balances, purchase receipts, recommendations, ratings
 
 ### Image search and reviews
 
-Use **Search by image** to select a JPEG or PNG. Text in the search box narrows the image matches. An SU can attach a searchable cover in **Add book**. For Gutenberg covers or interior images, put reference files under `book_images/` with names such as `PG-84.jpg` or `PG-84__figure.png`, using the ebook ID from its Gutenberg page. Image search covers the entries for which you have reference images.
+Use **Search by image** to select a JPEG or PNG. Text in the search box narrows the image matches. An SU can attach a searchable cover in **Add book**. For Gutenberg covers or interior images, put reference files under `book_images/` with names such as `PG-84.jpg` or `PG-84__figure.png`, using the ebook ID from its Gutenberg page. Covers the app has downloaded into `cover_cache/` are searchable too, so a photo of a cover shown in the catalog can find that book. Image search covers the entries that have a stored, reference, or downloaded cover.
 
 Select a book for **Ratings & reviews** or **Similar books**. Anyone can read reviews. Only a signed-in registered customer or VIP can post one, and only once per title. Super-users open the **Admin tools** menu to edit **Prohibited words**, inspect **Order lists**, or update **Store and team info**. **My account** shows the balance, warnings, and purchase history.
 

@@ -49,6 +49,11 @@ class OllamaChatProviderTests(unittest.TestCase):
         self.embed.assert_not_called()
         self.generate.assert_not_called()
 
+    def test_one_warning_is_singular(self):
+        self.store.warnings[self.customer.id] = 1
+        answer = self.chat.answer(Role.CUSTOMER, "How many warnings do I have?", self.customer)
+        self.assertIn("You have 1 warning.", answer.text)
+
     def test_personal_questions_require_an_active_and_enrolled_customer(self):
         for role in Role:
             for question in ("What is my balance?", "Show purchase history"):

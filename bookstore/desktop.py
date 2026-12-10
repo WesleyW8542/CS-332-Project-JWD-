@@ -1022,21 +1022,25 @@ class BookstoreWindow:
             "Confirm purchase", f"Buy {book.title} for {money(total)}?{fine_text}", parent=self.root
         ):
             return
+        role_before = customer.role
         try:
             with self.store.change_activity():
                 sale = self.accounts.checkout(customer.id, book.id)
         except (ValueError, PermissionError, sqlite3.Error) as error:
             self.say(str(error), ok=False)
             return
+        promoted = role_before is not Role.VIP and sale.role is Role.VIP
         message = f"Purchased {book.title} for {money(sale.total_cents)}."
         if sale.fine_cents:
             message += f" A {money(sale.fine_cents)} fine was charged."
         if sale.suspended:
             message += " Account suspended. Contact a super-user to reopen it."
+        if promoted:
+            message += " You are now a VIP customer and get 10% off every book."
         self.say(message, ok=not sale.suspended)
         self.update_balance()
-        if sale.suspended:
-            self.render()  # Buy buttons on the cards turn into View
+        if sale.suspended or promoted:
+            self.render()  # cards switch to View, or to VIP prices
         else:
             self.update_details()
 
