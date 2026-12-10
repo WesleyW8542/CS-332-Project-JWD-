@@ -16,7 +16,16 @@
 The desktop bookstore brings together the Gutenberg catalog, locally added books, customer checkout, reviews, and super-user management. The desktop sends catalog, account, and review actions to `Catalog`, `Accounts`, and `Reviews`. These services share the working `Store`. The local catalog and account activity are stored in separate SQLite files. `Authentication` checks the session account against a microphone-based voice classifier; `Chat` sends each question through `OllamaChatProvider`, which checks role access, retrieves matching store and catalog information with Chroma, and falls back to a local Ollama model.
 
 ### Collaboration Class Diagram
-![Smart Bookstore class diagram](./diagrams/class-diagram.png)
+
+The first diagram shows the classes as implemented. The second is the team's original design, kept for comparison.
+
+**Current implementation.**
+
+![Smart Bookstore class diagram as implemented](./diagrams/class-diagram.png)
+
+**Original design.**
+
+![Smart Bookstore original design class diagram](./diagrams/class-diagram-original.png)
 
 ## 2. Use Cases
 
@@ -61,7 +70,7 @@ sequenceDiagram
 
 ### Implementation choices reflected in the code
 
-The class diagram is drawn from the current code; its source is `diagrams/class-diagram.mmd`. `Authentication` accepts a face or voice modality, but only the voice path (`VoiceClassifier`) is implemented for UC-01. The app stores only derived voice features in the local activity database and does not implement face capture. Monetary fields use integer cents. Browse history stores an aggregate count per viewer and title. Purchase records separately preserve timestamps, amounts, and fines. Store/team notes and prohibited terms persist now; the chat assistant (UC-05) reads them when it answers. Gutenberg entries link to their free ebook pages, and checkout applies to local paid entries.
+The current class diagram is drawn from the code; its source is `diagrams/class-diagram.mmd`. The original design also planned a face path, stored sample files, and a `BiometricStore`. `Authentication` accepts a face or voice modality, but only the voice path (`VoiceClassifier`) is implemented for UC-01. The app stores only derived voice features in the local activity database and does not implement face capture. Monetary fields use integer cents. Browse history stores an aggregate count per viewer and title. Purchase records separately preserve timestamps, amounts, and fines. Store/team notes and prohibited terms persist now; the chat assistant (UC-05) reads them when it answers. Gutenberg entries link to their free ebook pages, and checkout applies to local paid entries.
 
 ## 3. E-R Diagram
 
