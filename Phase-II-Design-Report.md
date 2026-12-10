@@ -61,7 +61,7 @@ sequenceDiagram
 
 ### Implementation choices reflected in the code
 
-The voice path is implemented for UC-01. The class diagram also shows a face path and raw sample paths. The app stores only derived voice features in the local activity database and does not implement face capture. Monetary fields use integer cents. Browse history stores an aggregate count per viewer and title. Purchase records separately preserve timestamps, amounts, and fines. Store/team notes and prohibited terms persist now; the chat assistant (UC-05) reads them when it answers. Gutenberg entries link to their free ebook pages, and checkout applies to local paid entries.
+The class diagram is drawn from the current code; its source is `diagrams/class-diagram.mmd`. `Authentication` accepts a face or voice modality, but only the voice path (`VoiceClassifier`) is implemented for UC-01. The app stores only derived voice features in the local activity database and does not implement face capture. Monetary fields use integer cents. Browse history stores an aggregate count per viewer and title. Purchase records separately preserve timestamps, amounts, and fines. Store/team notes and prohibited terms persist now; the chat assistant (UC-05) reads them when it answers. Gutenberg entries link to their free ebook pages, and checkout applies to local paid entries.
 
 ## 3. E-R Diagram
 

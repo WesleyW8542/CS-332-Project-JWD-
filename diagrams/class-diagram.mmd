@@ -1,0 +1,239 @@
+%% Smart Bookstore class diagram. Source for class-diagram.png.
+%% Regenerate with: npx -y @mermaid-js/mermaid-cli -i diagrams/class-diagram.mmd -o diagrams/class-diagram.png -s 4 -b white
+classDiagram
+    direction LR
+
+    class BookstoreWindow {
+        -Store store
+        -Account actor
+        -Catalog catalog
+        -Accounts accounts
+        -Reviews reviews
+        -Chat chat
+        -CoverLoader covers
+        +run() tuple
+        +search()
+        +search_image()
+        +recommend()
+        +top_rated()
+        +select(book_id)
+        +checkout()
+        +open_reviews()
+        +similar_books()
+        +add_book()
+        +open_assistant(draft)
+    }
+
+    class Catalog {
+        -Store store
+        +browse(category, author, year) List~Book~
+        +search(keywords, image) List~Book~
+        +open_book(book_id, viewer_id) Book
+        +add_book(actor, book)
+        +recommendations(account) List~Book~
+        +read_alikes(book) List~Book~
+    }
+
+    class Accounts {
+        -Store store
+        +deposit(account_id, amount_cents) int
+        +reopen(actor, account_id, amount_cents) int
+        +purchase_price(price_cents, role)$ int
+        +checkout(account_id, book_id) CheckoutResult
+    }
+
+    class Reviews {
+        -Store store
+        +reviewer(reviewer_id) Account
+        +submit(reviewer_id, book_id, stars, comment) Review
+        +order_status(book_id) str
+        +update_taboo_term(actor, term, remove)
+    }
+
+    class Authentication {
+        -Store store
+        -BiometricClassifier classifier
+        +sign_in(modality, sample) Account
+    }
+
+    class BiometricClassifier {
+        <<interface>>
+        +identify(modality, sample) str
+    }
+
+    class VoiceClassifier {
+        -Store store
+        +identify(modality, sample) str
+        +enroll(username, samples, role) Account
+    }
+
+    class Chat {
+        -ChatProvider provider
+        +answer(role, question, account) ChatAnswer
+    }
+
+    class ChatProvider {
+        <<interface>>
+        +authorize(role, question, account)
+        +retrieve(role, question, account) str
+        +generate(role, question) str
+    }
+
+    class OllamaChatProvider {
+        -Store store
+        -CatalogVectorSearch catalog_search
+        +authorize(role, question, account)
+        +retrieve(role, question, account) str
+        +generate(role, question) str
+    }
+
+    class CatalogVectorSearch {
+        -Store store
+        -Path index_path
+        +invalidate()
+        +build()
+        +search(question, limit) List
+    }
+
+    class FinanceReport {
+        +int revenue_cents
+        +int fines_cents
+        +int purchase_count
+        +tuple top_sellers
+        +int customer_count
+        +int vip_count
+        +tuple suspended_ids
+        +int customer_balance_cents
+        +total_income_cents() int
+    }
+
+    class CoverLoader {
+        +request(book, callback)
+        +close()
+    }
+
+    class Store {
+        +dict books
+        +dict accounts
+        +dict browse_counts
+        +dict purchase_counts
+        +List~PurchaseRecord~ purchases
+        +List~Review~ reviews
+        +set taboo_terms
+        +dict warnings
+        +dict voice_profiles
+        +str store_info
+        +str team_info
+        +change_activity()
+    }
+
+    class LocalCatalog {
+        -Path path
+        +load() dict
+        +save(book)
+    }
+
+    class Activity {
+        -Path path
+        -int revision
+        +load(store)
+        +change(store)
+        +save(state)
+    }
+
+    class Book {
+        +str id
+        +str title
+        +str author
+        +str category
+        +int year
+        +int price_cents
+        +str source_url
+        +str description
+        +bytes cover
+    }
+
+    class Account {
+        +str id
+        +Role role
+        +int balance_cents
+        +int purchases
+        +int spent_cents
+        +bool suspended
+    }
+
+    class Role {
+        <<enumeration>>
+        VISITOR
+        CUSTOMER
+        VIP
+        ADMIN
+    }
+
+    class PurchaseRecord {
+        +str id
+        +str account_id
+        +str book_id
+        +str purchased_at
+        +int price_cents
+        +int fine_cents
+    }
+
+    class Review {
+        +str book_id
+        +str reviewer_id
+        +int stars
+        +str comment
+        +bool verified_purchase
+    }
+
+    class CheckoutResult {
+        +bool purchased
+        +int total_cents
+        +int balance_cents
+        +int fine_cents
+        +bool suspended
+        +Role role
+    }
+
+    class ChatAnswer {
+        +str text
+        +str source
+    }
+
+    BookstoreWindow --> Catalog : uses
+    BookstoreWindow --> Accounts : uses
+    BookstoreWindow --> Reviews : uses
+    BookstoreWindow --> Chat : uses
+    BookstoreWindow --> CoverLoader : loads covers
+    BookstoreWindow ..> Authentication : signs in by voice
+    BookstoreWindow ..> VoiceClassifier : enrolls new customers
+
+    Catalog --> Store
+    Accounts --> Store
+    Reviews --> Store
+    Authentication --> Store
+    VoiceClassifier --> Store
+    OllamaChatProvider --> Store
+
+    Authentication --> BiometricClassifier
+    VoiceClassifier ..|> BiometricClassifier : implements
+    Chat --> ChatProvider
+    OllamaChatProvider ..|> ChatProvider : implements
+    OllamaChatProvider --> CatalogVectorSearch : searches books
+    OllamaChatProvider ..> FinanceReport : builds for SU
+    Chat ..> ChatAnswer : creates
+    Accounts ..> CheckoutResult : creates
+
+    Store o-- LocalCatalog : saves added books
+    Store o-- Activity : saves account activity
+    Store "1" *-- "0..*" Book
+    Store "1" *-- "0..*" Account
+    Store "1" *-- "0..*" PurchaseRecord
+    Store "1" *-- "0..*" Review
+    Account --> Role
+    CheckoutResult --> Role
+    Account "1" -- "0..*" PurchaseRecord : makes
+    Account "1" -- "0..*" Review : writes
+    Book "1" -- "0..*" PurchaseRecord : recorded for
+    Book "1" -- "0..*" Review : receives
