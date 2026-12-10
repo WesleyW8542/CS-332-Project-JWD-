@@ -12,6 +12,11 @@ CATALOG_URL = "https://gutenberg.pglaf.org/cache/epub/feeds/pg_catalog.csv"
 REQUIRED_COLUMNS = {"Text#", "Type", "Issued", "Title", "Authors", "Bookshelves"}
 
 
+def catalog_price_cents(ebook_id: str) -> int:
+    """Stable demo price from $4.99 through $9.99 for a Gutenberg title."""
+    return 499 + int(ebook_id) % 6 * 100
+
+
 def load_books(path: Path = CATALOG_PATH) -> dict[str, Book]:
     books = {}
     with path.open(encoding="utf-8-sig", newline="") as source:
@@ -34,7 +39,8 @@ def load_books(path: Path = CATALOG_PATH) -> dict[str, Book]:
             year = int(issued) if len(issued) == 4 and issued.isdecimal() else None
             book_id = f"PG-{ebook_id}"
             books[book_id] = Book(
-                book_id, title, author or "Unknown author", category, year, 0,
+                book_id, title, author or "Unknown author", category, year,
+                catalog_price_cents(ebook_id),
                 source_url=f"https://www.gutenberg.org/ebooks/{ebook_id}",
             )
     if not books:

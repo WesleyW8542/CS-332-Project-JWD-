@@ -14,27 +14,31 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m bookstore
 ```
 
-The sync command needs an internet connection and saves `pg_catalog.csv` on your computer. Git ignores this file, so each teammate downloads it once. Everyone running the same code gets the same app features. The exact titles and counts can vary if Project Gutenberg updates its catalog between downloads. [Project Gutenberg offline catalogs](https://www.gutenberg.org/ebooks/offline_catalogs.html)
+The sync command needs an internet connection and saves `pg_catalog.csv` on your computer. Git ignores this file, so each teammate downloads it once. Every loaded title receives a stable store price from $4.99 through $9.99, while its Project Gutenberg source link remains available. Everyone running the same code gets the same app features. The exact titles and counts can vary if Project Gutenberg updates its catalog between downloads. [Project Gutenberg offline catalogs](https://www.gutenberg.org/ebooks/offline_catalogs.html)
 
 ### Later launches
 
-Run `.\.venv\Scripts\python.exe -m bookstore` to reuse your local catalog. The shorter `python` commands below assume you have activated the environment with `.\.venv\Scripts\Activate.ps1` (the prompt then starts with `(.venv)`) or selected it in VS Code. If you see `No module named 'ollama'`, the environment is not active. If PowerShell blocks the activation script, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once. Search and browse work offline. The year filter uses the ebook release year for Gutenberg titles and the publication year for locally added books. **Read free ebook** (or **Read** on a cover) opens the title’s page in your browser. Run the sync command again whenever you want to refresh the catalog.
+Run `.\.venv\Scripts\python.exe -m bookstore` to reuse your local catalog. The shorter `python` commands below assume you have activated the environment with `.\.venv\Scripts\Activate.ps1` (the prompt then starts with `(.venv)`) or selected it in VS Code. If you see `No module named 'ollama'`, the environment is not active. If PowerShell blocks the activation script, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once. Search and browse work offline. The year filter uses the ebook release year for Gutenberg titles and the publication year for locally added books. Priced titles can be purchased, and **Open Project Gutenberg source** opens the title’s source page when one is available. Run the sync command again whenever you want to refresh the catalog.
 
 ### Sign in and register
 
-The specification calls for biometric sign-in for registered customers, VIPs, and super-users. This prototype uses a voice sample. Visitors can browse without signing in. In the main app, click **Register** to record three short samples of the displayed phrase, then **Sign in** to record another sample. Use the same microphone and speak clearly. Registration starts a customer with a $0 balance. For a local super-user, the computer operator can run `python -m bookstore --provision-admin USERNAME` and record three samples, then sign in from the desktop. Voice matching is a course prototype and has no replay detection.
+The specification calls for biometric sign-in for registered customers, VIPs, and super-users. The app supports both a local password and an optional voice sample. Visitors can browse without signing in. Click **Register**, choose a username and password, and decide whether to record three voice samples too. Use **Sign in → Password** or **Sign in → Voice** afterward. Passwords are stored only as salted PBKDF2 hashes. Registration starts a customer with a $0 balance. For a local super-user, run `python -m bookstore --provision-admin USERNAME`, choose a password, and record three samples. To add a password to an older saved account, run `python -m bookstore --set-password USERNAME`. Voice matching is a course prototype and has no replay detection.
 
-The main app saves account balances, purchase receipts, recommendations, ratings, warnings, voice features, and store/team notes locally in `bookstore_activity.sqlite3`. Demo account activity resets each time.
+The main app saves account roles, password hashes, balances, purchase receipts, recommendations, ratings, warnings, voice features, and store/team notes locally in `bookstore_activity.sqlite3`. Demo account activity resets each time.
 
 ### Image search and reviews
 
 Use **Search by image** to select a JPEG or PNG. Text in the search box narrows the image matches. An SU can attach a searchable cover in **Add book**. For Gutenberg covers or interior images, put reference files under `book_images/` with names such as `PG-84.jpg` or `PG-84__figure.png`, using the ebook ID from its Gutenberg page. Covers the app has downloaded into `cover_cache/` are searchable too, so a photo of a cover shown in the catalog can find that book. Image search covers the entries that have a stored, reference, or downloaded cover.
 
-Select a book for **Ratings & reviews** or **Similar books**. Anyone can read reviews. Only a signed-in registered customer or VIP can post one, and only once per title. Super-users open the **Admin tools** menu to edit **Prohibited words**, inspect **Order lists**, or update **Store and team info**. **My account** shows the balance, warnings, and purchase history.
+Select a book for **Ratings & reviews** or **Similar books**. Anyone can read reviews. Only a signed-in registered customer or VIP can post one, and only once per title. The default prohibited words are `awful`, `bad`, `dumb`, `hate`, `horrible`, `idiot`, `nasty`, `stupid`, `terrible`, `trash`, `ugly`, and `worst`. Each matching whole word is replaced with the same number of `*` characters, regardless of capitalization. More than three prohibited-word occurrences block the review and add a warning. Super-users open the **Admin tools** menu to add or remove **Prohibited words**, inspect **Order lists**, or update **Store and team info**. **My account** shows the balance, warnings, and purchase history.
 
 ### Recommendations
 
 Select a book in the catalog to record a view, then click **Recommendations** to refresh the top three. Customers and VIPs get results based on their own views and purchases. Visitors and super-users get results based on overall activity in the local catalog. The main app saves activity across launches. Demo activity is session-only.
+
+### Shopping cart
+
+Signed-in customers and VIPs can select a priced book and choose **Add to cart**. The top bar shows **Cart (n)** for the current account. Open it to inspect the account's current prices, remove a title, or buy the selected title using the normal confirmation, VIP discount, fine, suspension, and promotion rules. A successful purchase removes that title from the cart. Main-app carts persist across launches; demo carts last for the current demo session.
 
 ### Customer checkout demos
 
@@ -49,6 +53,8 @@ Both demos start with the same sixteen sample books and a fresh $12 balance with
 
 Click **Add funds** to make a demo deposit. If you confirm a purchase above your balance, the app charges the purchase price plus a $1 fine and suspends the resulting negative account.
 
+Every demo window has **Sign out**. After signing out, use the **Sign in** menu to continue as the registered customer, VIP customer, or super-user without restarting the app. All three roles share the same in-memory demo store, so a customer suspended by a purchase appears immediately under **Admin tools → Reopen account** when you switch to the super-user. After reopening the customer, sign out again and select that customer from the menu. Demo activity still resets when the app closes.
+
 ### Super-user demo
 
 ```powershell
@@ -61,7 +67,7 @@ python -m bookstore --demo-admin
 
 This mode opens with a demo super-user for testing the admin controls. The **Admin tools** menu is available to active super-users. Books you save are stored in `local_catalog.sqlite3` and appear on later launches in super-user demo mode and in the main catalog. Git ignores this database, so each computer keeps its own additions.
 
-To try reopening an account, open **Admin tools**, choose **Reopen account**, enter `demo-suspended`, and deposit more than $0.50. This demo account starts at −$0.50. Account balances and status reset when the app closes.
+To try reopening an account, open **Admin tools**, choose **Reopen account**, select `demo-suspended`, and deposit more than $0.50. This demo account starts at −$0.50. You can also sign out, sign in as a customer, suspend that account with an underfunded purchase, and then switch back to the super-user to reopen it. Account balances and status reset when the app closes.
 
 
 ## Chatbot setup
@@ -102,6 +108,7 @@ Current chatbot features:
 - Public store-information retrieval
 - Restricted team information for super-users
 - Exact book lookup
+- Exact RAG answers for a title's list price and VIP price
 - Semantic book recommendations
 - General Ollama fallback
 - Role-based access checks
@@ -130,6 +137,7 @@ Install `requirements.txt` first. The tests cover checkout, fines, VIP pricing a
 | `models.py` and `storage.py` | Shared records, sample data, and SQLite storage for added books |
 | `catalog.py` | Browse, keyword search, recommendations, book entry, and combined keyword and image search |
 | `account_ui.py` | Desktop account summary, deposits, and reopening |
+| `cart.py` and `cart_ui.py` | Per-account persistent carts and the cart window |
 | `accounts.py` | Deposits, purchases, fines, VIP promotion, and account reopening |
 | `reviews.py` | Ratings, purchaser weighting, taboo terms, warnings, and order status |
 | `integrations.py` | Authentication and role-aware RAG/LLM interfaces |

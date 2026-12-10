@@ -126,6 +126,14 @@ class OllamaChatProviderTests(unittest.TestCase):
         self.assertIn("VIP price: $7.20", answer.text)
         self.embed.assert_not_called()
 
+    def test_exact_price_question_returns_a_rag_catalog_price(self):
+        self.store.team_info = ""
+        answer = self.chat.answer(Role.VISITOR, "How much does Frankenstein cost?")
+        self.assertEqual(answer.source, "RAG")
+        self.assertIn("Frankenstein by Mary Shelley", answer.text)
+        self.assertIn("$6.50", answer.text)
+        self.embed.assert_not_called()
+
     def test_general_fallback_sends_no_local_records(self):
         self.store.store_info = ""
         self.store.team_info = ""

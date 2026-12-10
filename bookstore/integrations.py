@@ -1,12 +1,17 @@
 ﻿from typing import Protocol
 
 from .models import Account, ChatAnswer, Role
+from .passwords import verify_password
 from .storage import Store
 
 
 class BiometricClassifier(Protocol):
     def identify(self, modality: str, sample: bytes) -> str | None:
         """Return an enrolled account ID if the sample matches."""
+        ...
+
+    def verify(self, account_id: str, modality: str, sample: bytes) -> bool:
+        """Return whether the sample matches the selected account."""
         ...
 
 
@@ -21,6 +26,37 @@ class Authentication:
         account_id = self.classifier.identify(modality, sample)
         account = self.store.accounts.get(account_id) if account_id else None
         if account is None or account.suspended or account.role is Role.VISITOR:
+            raise PermissionError("Sign-in failed.")
+        return account
+
+    def sign_in_as(self, account_id: str, modality: str, sample: bytes) -> Account:
+        """Verify a biometric sample against the username the person selected."""
+        if modality not in {"face", "voice"} or not sample:
+            raise ValueError("Provide a face or voice sample.")
+        account = self.store.accounts.get(account_id.strip().casefold())
+        if (
+            account is None
+            or account.suspended
+            or account.role is Role.VISITOR
+            or not self.classifier.verify(account.id, modality, sample)
+        ):
+            raise PermissionError("Sign-in failed.")
+        return account
+
+
+class PasswordAuthentication:
+    def __init__(self, store: Store):
+        self.store = store
+
+    def sign_in(self, account_id: str, password: str) -> Account:
+        account = self.store.accounts.get(account_id.strip().casefold())
+        if (
+            account is None
+            or account.suspended
+            or account.role is Role.VISITOR
+            or not account.password_hash
+            or not verify_password(password, account.password_hash)
+        ):
             raise PermissionError("Sign-in failed.")
         return account
 

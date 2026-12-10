@@ -1,6 +1,8 @@
 import unittest
 
 from bookstore.models import Role
+from bookstore.moderation import DEFAULT_TABOO_TERMS
+from bookstore.reviews import Reviews
 from bookstore.storage import demo_store
 
 
@@ -66,6 +68,13 @@ class DemoStoreTests(unittest.TestCase):
         self.assertEqual(customer.role, Role.CUSTOMER)
         self.assertEqual(customer.balance_cents, 1200)
         self.assertFalse(customer.suspended)
+
+    def test_default_prohibited_words_are_censored_in_reviews(self):
+        self.assertEqual(self.store.taboo_terms, set(DEFAULT_TABOO_TERMS))
+        review = Reviews(self.store).submit(
+            "demo-customer", "B001", 4, "The ugly cover was bad but the story was good."
+        )
+        self.assertEqual(review.comment, "The **** cover was *** but the story was good.")
 
 
 if __name__ == "__main__":

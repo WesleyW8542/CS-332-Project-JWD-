@@ -59,6 +59,16 @@ class CheckoutTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             accounts.checkout("cust", "G1")
 
+    def test_priced_gutenberg_title_can_be_bought(self):
+        store, accounts, customer = store_with(balance=1000)
+        store.books["PG-1"] = Book(
+            "PG-1", "Priced source book", "X", "Fiction", 1900, 499,
+            source_url="https://www.gutenberg.org/ebooks/1",
+        )
+        result = accounts.checkout("cust", "PG-1")
+        self.assertEqual(result.total_cents, 499)
+        self.assertEqual(customer.balance_cents, 501)
+
     def test_purchase_is_recorded(self):
         store, accounts, _ = store_with()
         accounts.checkout("cust", "B001")

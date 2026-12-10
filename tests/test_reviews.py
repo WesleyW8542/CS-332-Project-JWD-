@@ -19,16 +19,16 @@ class SubmitTests(unittest.TestCase):
     def test_taboo_words_are_replaced_with_star(self):
         _, reviews, _ = setup()
         review = reviews.submit("cust", "B001", 4, "A Bad but good read")
-        self.assertEqual(review.comment, "A * but good read")
+        self.assertEqual(review.comment, "A *** but good read")
 
     def test_matching_ignores_case(self):
         _, reviews, _ = setup()
-        self.assertEqual(reviews.submit("cust", "B001", 3, "UGLY cover").comment, "* cover")
+        self.assertEqual(reviews.submit("cust", "B001", 3, "UGLY cover").comment, "**** cover")
 
     def test_exactly_three_taboo_words_is_allowed(self):
         store, reviews, _ = setup()
         review = reviews.submit("cust", "B001", 2, "bad ugly awful")
-        self.assertEqual(review.comment, "* * *")
+        self.assertEqual(review.comment, "*** **** *****")
         self.assertEqual(len(store.reviews), 1)
 
     def test_more_than_three_taboo_words_is_blocked_with_warning(self):

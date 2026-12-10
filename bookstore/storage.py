@@ -5,6 +5,7 @@ import sqlite3
 
 from .activity import Activity
 from .models import Account, Book, PurchaseRecord, Review, Role
+from .moderation import DEFAULT_TABOO_TERMS
 
 
 LOCAL_CATALOG_PATH = Path(__file__).resolve().parent.parent / "local_catalog.sqlite3"
@@ -64,9 +65,10 @@ class Store:
     accounts: dict[str, Account] = field(default_factory=dict)
     browse_counts: dict[tuple[str, str], int] = field(default_factory=dict)
     purchase_counts: dict[tuple[str, str], int] = field(default_factory=dict)
+    carts: dict[str, list[str]] = field(default_factory=dict)
     purchases: list[PurchaseRecord] = field(default_factory=list)
     reviews: list[Review] = field(default_factory=list)
-    taboo_terms: set[str] = field(default_factory=set)
+    taboo_terms: set[str] = field(default_factory=lambda: set(DEFAULT_TABOO_TERMS))
     warnings: dict[str, int] = field(default_factory=dict)
     local_catalog: LocalCatalog | None = None
     activity: Activity | None = None
@@ -323,9 +325,8 @@ def demo_store() -> Store:
             "Recommendations for customers are based on their own views "
             "and purchases. Visitors see recommendations based on overall "
             "activity in the store.\n"
-            "Project Gutenberg titles are free ebooks that open on the "
-            "Project Gutenberg website. Only books added by the store "
-            "can be purchased in the app.\n"
+            "Project Gutenberg titles include a source link and a store "
+            "price. Every priced title can be purchased in the app.\n"
             "Only super-users can add books to the catalog.\n"
             "Customers can deposit funds into an active account at any "
             "time.\n"

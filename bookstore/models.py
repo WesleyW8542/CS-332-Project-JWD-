@@ -30,6 +30,7 @@ class Account:
     purchases: int = 0
     spent_cents: int = 0
     suspended: bool = False
+    password_hash: str = ""
 
 
 @dataclass(frozen=True)

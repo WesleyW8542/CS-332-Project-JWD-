@@ -5,6 +5,7 @@ from pathlib import Path
 import sqlite3
 
 from .models import Account, PurchaseRecord, Review, Role
+from .moderation import ADDED_TABOO_TERMS_V2, DEFAULT_TABOO_TERMS, TABOO_POLICY_VERSION
 
 ACTIVITY_PATH = Path(__file__).resolve().parent.parent / "bookstore_activity.sqlite3"
 
@@ -35,9 +36,11 @@ class Activity:
             "accounts": {key: asdict(value) for key, value in store.accounts.items()},
             "views": [[*key, count] for key, count in store.browse_counts.items()],
             "purchases": [[*key, count] for key, count in store.purchase_counts.items()],
+            "carts": {account_id: list(book_ids) for account_id, book_ids in store.carts.items()},
             "receipts": [asdict(purchase) for purchase in store.purchases],
             "reviews": [asdict(review) for review in store.reviews],
             "taboo": sorted(store.taboo_terms),
+            "taboo_policy_version": TABOO_POLICY_VERSION,
             "warnings": dict(store.warnings),
             "voices": dict(store.voice_profiles),
             "store_info": store.store_info,
@@ -59,9 +62,22 @@ class Activity:
         store.accounts = accounts
         store.browse_counts = {(viewer, book): count for viewer, book, count in state["views"]}
         store.purchase_counts = {(viewer, book): count for viewer, book, count in state["purchases"]}
+        store.carts = {
+            account_id: [book_id for book_id in book_ids if book_id in store.books]
+            for account_id, book_ids in state.get("carts", {}).items()
+        }
         store.purchases = [PurchaseRecord(**record) for record in state.get("receipts", [])]
         store.reviews = [Review(**review) for review in state["reviews"]]
-        store.taboo_terms = set(state["taboo"])
+        saved_terms = set(state.get("taboo", ()))
+        saved_version = state.get("taboo_policy_version", 0)
+        if saved_version >= TABOO_POLICY_VERSION:
+            store.taboo_terms = saved_terms
+        elif state.get("taboo_initialized") or saved_terms:
+            # Version 1 may contain administrator removals, so add only the
+            # newly introduced version-2 words rather than restoring everything.
+            store.taboo_terms = saved_terms | set(ADDED_TABOO_TERMS_V2)
+        else:
+            store.taboo_terms = set(DEFAULT_TABOO_TERMS)
         store.warnings = state["warnings"]
         store.voice_profiles = state["voices"]
         store.store_info = state.get("store_info", "")

@@ -43,7 +43,10 @@ class Reviews:
 
         masked = re.sub(
             r"\b\w+\b",
-            lambda match: "*" if match[0].casefold() in self.store.taboo_terms else match[0],
+            lambda match: (
+                "*" * len(match[0])
+                if match[0].casefold() in self.store.taboo_terms else match[0]
+            ),
             comment,
         )
         verified = self.store.purchase_counts.get((reviewer_id, book_id), 0) > 0

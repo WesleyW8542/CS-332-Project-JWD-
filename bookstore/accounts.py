@@ -40,7 +40,7 @@ class Accounts:
         """Buy one copy in the in-memory demo."""
         account = self._active_customer(account_id)
         book = self.store.books[book_id]
-        if book.source_url:
+        if book.price_cents <= 0:
             raise ValueError("Open this free ebook from its source page.")
         total = self.purchase_price(book.price_cents, account.role)
 

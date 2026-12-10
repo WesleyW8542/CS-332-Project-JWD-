@@ -10,7 +10,9 @@ from . import money
 from .account_ui import deposit_funds, reopen_account, show_account
 from .accounts import Accounts
 from .admin import add_book_dialog, edit_store_information
-from .auth_ui import voice_session
+from .auth_ui import password_session, register_session, voice_session
+from .cart import Cart
+from .cart_ui import show_cart
 from .catalog import Catalog
 from .chat_ui import build_chat_panel
 from .cover_art import cover_image, has_cover_image
@@ -41,6 +43,29 @@ SORTS = (
 )
 
 
+DEMO_ROLE_ORDER = {Role.CUSTOMER: 0, Role.VIP: 1, Role.ADMIN: 2}
+DEMO_ROLE_LABELS = {
+    Role.CUSTOMER: "Registered customer",
+    Role.VIP: "VIP customer",
+    Role.ADMIN: "Super-user",
+}
+
+
+def demo_sign_in_accounts(store: Store) -> list[Account]:
+    """Active demo identities shown after signing out; suspended users stay hidden."""
+    return sorted(
+        (
+            account for account in store.accounts.values()
+            if not account.suspended and account.role in DEMO_ROLE_ORDER
+        ),
+        key=lambda account: (DEMO_ROLE_ORDER[account.role], account.id),
+    )
+
+
+def demo_account_label(account: Account) -> str:
+    return f"{DEMO_ROLE_LABELS[account.role]} ({account.id})"
+
+
 def display_author(author: str) -> str:
     """'Hardy, Thomas, 1840-1928; Other' -> 'Thomas Hardy and others' for cards and details."""
     name = search_author(author) or author
@@ -67,6 +92,7 @@ class BookstoreWindow:
         self.session_changed = False
         self.catalog = Catalog(store)
         self.accounts = Accounts(store)
+        self.cart = Cart(store)
         self.reviews = Reviews(store)
         self.chat = Chat(OllamaChatProvider(store))
         self.chat_role = actor.role if actor is not None else Role.VISITOR
@@ -143,20 +169,39 @@ class BookstoreWindow:
 
         account = ttk.Frame(bar)
         account.grid(row=0, column=2, sticky="e")
-        if not self.demo and self.actor is None:
-            ttk.Button(account, text="Register", style="Nav.TButton",
-                       command=lambda: voice_session(self.root, self.store, register=True)).pack(
-                side="left", padx=(0, 10))
-            ttk.Button(account, text="Sign in", style="Accent.TButton", command=self.sign_in).pack(
-                side="left", padx=(0, 16))
+        if self.actor is None:
+            if self.demo:
+                demo_menu = tk.Menu(self.root, tearoff=False)
+                for demo_account in demo_sign_in_accounts(self.store):
+                    demo_menu.add_command(
+                        label=demo_account_label(demo_account),
+                        command=lambda selected=demo_account: self.switch_session(selected),
+                    )
+                ttk.Menubutton(
+                    account, text="Sign in  ▾", menu=demo_menu, style="Accent.TMenubutton"
+                ).pack(side="left", padx=(0, 16))
+            else:
+                ttk.Button(account, text="Register", style="Nav.TButton",
+                           command=lambda: register_session(self.root, self.store)).pack(
+                    side="left", padx=(0, 10))
+                sign_in_menu = tk.Menu(self.root, tearoff=False)
+                sign_in_menu.add_command(label="Password", command=self.sign_in_password)
+                sign_in_menu.add_command(label="Voice", command=self.sign_in)
+                ttk.Menubutton(
+                    account, text="Sign in  ▾", menu=sign_in_menu, style="Accent.TMenubutton"
+                ).pack(side="left", padx=(0, 16))
         if self.customer:
             ttk.Button(account, text="My account", style="Nav.TButton",
                        command=lambda: show_account(self.root, self.accounts, self.customer)).pack(
                 side="left", padx=(0, 10))
             self.deposit_button = ttk.Button(account, text="Add funds", style="Nav.TButton",
                                              command=self.add_funds)
-            self.deposit_button.pack(side="left", padx=(0, 16))
-        if not self.demo and self.actor is not None:
+            self.deposit_button.pack(side="left", padx=(0, 10))
+            self.cart_text = tk.StringVar(self.root)
+            ttk.Button(
+                account, textvariable=self.cart_text, style="Nav.TButton", command=self.open_cart
+            ).pack(side="left", padx=(0, 16))
+        if self.actor is not None:
             ttk.Button(account, text="Sign out", style="Nav.TButton",
                        command=lambda: self.switch_session(None)).pack(side="left", padx=(0, 16))
 
@@ -403,6 +448,15 @@ class BookstoreWindow:
         self.ask_button = ttk.Button(actions, text="Ask the assistant about it", style="Small.TButton",
                                      command=self.ask_assistant_about_book)
         self.ask_button.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        self.cart_add_button = ttk.Button(
+            actions, text="Add to cart", style="Small.TButton", command=self.add_to_cart
+        )
+        self.cart_add_button.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        self.source_button = ttk.Button(
+            actions, text="Open Project Gutenberg source", style="Small.TButton",
+            command=self.open_source,
+        )
+        self.source_button.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(6, 0))
 
     def build_dock(self, dock: ttk.Frame) -> None:
         context = ttk.Frame(dock, padding=(10, 0, 10, 8))
@@ -457,8 +511,6 @@ class BookstoreWindow:
         return {book_id: (points / weight, count) for book_id, (points, weight, count) in totals.items()}
 
     def price_cents(self, book: Book) -> int:
-        if book.source_url:
-            return 0
         if self.customer:
             return self.accounts.purchase_price(book.price_cents, self.customer.role)
         return book.price_cents
@@ -481,7 +533,7 @@ class BookstoreWindow:
             ttk.Label(row, text=f"({categories[name]:,})", style="Muted.TLabel").pack(
                 side="left", padx=(4, 0))
 
-        free = sum(1 for book in books if book.source_url)
+        free = sum(1 for book in books if book.price_cents <= 0)
         self.free_count.set(f"({free:,})")
         self.sale_count.set(f"({len(books) - free:,})")
         authors = sorted({book.author for book in books})
@@ -519,7 +571,8 @@ class BookstoreWindow:
             if (not categories or book.category in categories)
             and (not author or book.author == author)
             and (year is None or book.year == year)
-            and (free == sale or (free and book.source_url) or (sale and not book.source_url))
+            and (free == sale or (free and book.price_cents <= 0)
+                 or (sale and book.price_cents > 0))
         ]
 
     def sorted_books(self, books: list[Book]) -> list[Book]:
@@ -693,7 +746,7 @@ class BookstoreWindow:
         if children:
             self.results.delete(*children)
         for index, book in enumerate(books[:LIST_LIMIT]):
-            price = "Free" if book.source_url else money(self.price_cents(book))
+            price = "Free" if book.price_cents <= 0 else money(self.price_cents(book))
             self.results.insert("", "end", iid=book.id, tags=("alternate",) if index % 2 else (),
                                 values=(book.title, book.author, book.category, price))
         if self.selected_id and self.results.exists(self.selected_id):
@@ -847,7 +900,7 @@ class BookstoreWindow:
 
         row = ttk.Frame(card)
         row.pack(fill="x")
-        if book.source_url:
+        if book.price_cents <= 0:
             ttk.Label(row, text="Free", style="Price.TLabel").pack(side="left")
         else:
             ttk.Label(row, text=money(self.price_cents(book)), style="Price.TLabel").pack(side="left")
@@ -855,7 +908,7 @@ class BookstoreWindow:
                 ttk.Label(row, text=money(book.price_cents), foreground=MUTED,
                           font=("Segoe UI", 8, "overstrike")).pack(side="left", padx=(4, 0), anchor="s",
                                                                    pady=(0, 3))
-        if book.source_url:
+        if book.price_cents <= 0 and book.source_url:
             action = "Read"
         elif self.customer and not self.customer.suspended:
             action = "Buy"
@@ -869,7 +922,7 @@ class BookstoreWindow:
         return card
 
     def badge_for(self, book: Book) -> tuple[str, str] | None:
-        if book.source_url:
+        if book.price_cents <= 0:
             return None  # the price already says Free
         if self.customer and self.customer.role is Role.VIP:
             return "VIP −10%", "Sale.Badge.TLabel"
@@ -879,7 +932,8 @@ class BookstoreWindow:
 
     def card_action(self, book: Book) -> None:
         self.select(book.id)
-        if book.source_url or (self.customer and not self.customer.suspended):
+        if ((book.price_cents <= 0 and book.source_url)
+                or (self.customer and not self.customer.suspended)):
             self.checkout()
 
     # ----- selection and details ----------------------------------------------------
@@ -961,23 +1015,36 @@ class BookstoreWindow:
             stars = round(average)
             self.summary.insert("end", "★" * stars + "☆" * (5 - stars), "stars")
             self.summary.insert("end", f"  {average:.1f}  ({count} review{'s' if count != 1 else ''})\n")
-        if book.source_url:
+        if book.price_cents <= 0:
             self.summary.insert("end", "Free ebook\n", "price")
-            self.summary.insert("end", "Read it on Project Gutenberg\n", "note")
+            self.summary.insert("end", "No purchase required\n", "note")
         elif self.customer and self.customer.role is Role.VIP:
             self.summary.insert("end", money(self.price_cents(book)) + "\n", "price")
             self.summary.insert("end", f"VIP price  ·  10% off {money(book.price_cents)}\n", "note")
         else:
             self.summary.insert("end", money(book.price_cents) + "\n", "price")
             self.summary.insert("end", "List price\n", "note")
+        if book.source_url:
+            self.summary.insert("end", "Project Gutenberg source available\n", "note")
         if book.description:
             self.summary.insert("end", book.description, "description")
         self.summary.configure(state="disabled")
         self.summary.yview_moveto(0)
 
-        self.buy.configure(text="Read free ebook" if book.source_url else "Buy book")
+        free_source = book.price_cents <= 0 and bool(book.source_url)
+        self.buy.configure(text="Read free ebook" if free_source else "Buy book")
         can_buy = self.customer is not None and not self.customer.suspended
-        self.buy.state(["!disabled"] if book.source_url or can_buy else ["disabled"])
+        self.buy.state(["!disabled"] if free_source or can_buy else ["disabled"])
+        in_cart = bool(self.customer and self.cart.contains(self.customer.id, book.id))
+        self.cart_add_button.configure(text="In cart" if in_cart else "Add to cart")
+        self.cart_add_button.state(
+            ["!disabled"]
+            if can_buy and book.price_cents > 0 and not in_cart else ["disabled"]
+        )
+        if book.source_url:
+            self.source_button.grid()
+        else:
+            self.source_button.grid_remove()
 
     # ----- actions ------------------------------------------------------------------
 
@@ -1002,18 +1069,18 @@ class BookstoreWindow:
         else:
             self.balance_role.set("Browsing as")
             self.balance_amount.set("Visitor")
+        self.update_cart_count()
 
-    def checkout(self) -> None:
+    def checkout(self) -> bool:
         book = self.selected_book()
         if book is None:
-            return
-        if book.source_url:
-            if not webbrowser.open(book.source_url):
-                self.say(f"Could not open the browser. Visit {book.source_url}", ok=False)
-            return
+            return False
+        if book.price_cents <= 0 and book.source_url:
+            self.open_source()
+            return False
         customer = self.customer
         if customer is None:
-            return
+            return False
         total = self.accounts.purchase_price(book.price_cents, customer.role)
         fine_text = ""
         if total > customer.balance_cents:
@@ -1021,14 +1088,15 @@ class BookstoreWindow:
         if not messagebox.askyesno(
             "Confirm purchase", f"Buy {book.title} for {money(total)}?{fine_text}", parent=self.root
         ):
-            return
+            return False
         role_before = customer.role
         try:
             with self.store.change_activity():
                 sale = self.accounts.checkout(customer.id, book.id)
+                self.cart.discard(customer.id, book.id)
         except (ValueError, PermissionError, sqlite3.Error) as error:
             self.say(str(error), ok=False)
-            return
+            return False
         promoted = role_before is not Role.VIP and sale.role is Role.VIP
         message = f"Purchased {book.title} for {money(sale.total_cents)}."
         if sale.fine_cents:
@@ -1043,6 +1111,37 @@ class BookstoreWindow:
             self.render()  # cards switch to View, or to VIP prices
         else:
             self.update_details()
+        return True
+
+    def update_cart_count(self) -> None:
+        if hasattr(self, "cart_text") and self.customer:
+            count = len(self.cart.items(self.customer.id))
+            self.cart_text.set(f"Cart ({count})")
+
+    def add_to_cart(self) -> None:
+        book = self.selected_book()
+        if book is None or self.customer is None:
+            return
+        try:
+            with self.store.change_activity():
+                self.cart.add(self.customer, book.id)
+        except (ValueError, PermissionError, sqlite3.Error) as error:
+            self.say(str(error), ok=False)
+            return
+        self.update_cart_count()
+        self.update_details()
+        self.say(f"Added {book.title} to your cart.")
+
+    def purchase_cart_item(self, book_id: str) -> bool:
+        self.select(book_id)
+        return self.checkout()
+
+    def open_cart(self) -> None:
+        if self.customer:
+            show_cart(
+                self.root, self.cart, self.customer, self.price_cents,
+                self.purchase_cart_item, self.update_cart_count,
+            )
 
     def open_reviews(self) -> None:
         book = self.selected_book()
@@ -1061,6 +1160,11 @@ class BookstoreWindow:
                     self.say("VIP status removed after three warnings.", ok=False)
             else:
                 self.update_details()
+
+    def open_source(self) -> None:
+        book = self.selected_book()
+        if book and book.source_url and not webbrowser.open(book.source_url):
+            self.say(f"Could not open the browser. Visit {book.source_url}", ok=False)
 
     def add_book(self) -> None:
         book = add_book_dialog(self.root, self.catalog, self.actor)
@@ -1081,6 +1185,11 @@ class BookstoreWindow:
 
     def sign_in(self) -> None:
         account = voice_session(self.root, self.store)
+        if account is not None:
+            self.switch_session(account)
+
+    def sign_in_password(self) -> None:
+        account = password_session(self.root, self.store)
         if account is not None:
             self.switch_session(account)
 

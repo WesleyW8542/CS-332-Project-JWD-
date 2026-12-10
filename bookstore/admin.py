@@ -60,8 +60,12 @@ def add_book_dialog(parent: tk.Tk, catalog: Catalog, actor: Account) -> Book | N
         if not re.fullmatch(r"[0-9]{1,4}", year) or int(year) == 0:
             error.set("Enter a publication year between 1 and 9999.")
             return
-        if not re.fullmatch(r"[0-9]{1,7}(?:\.[0-9]{1,2})?", price):
-            error.set("Enter a price such as 5 or 5.99.")
+        if (
+            not re.fullmatch(r"[0-9]{1,7}(?:\.[0-9]{1,2})?", price)
+            or int(price.partition(".")[0]) * 100
+            + int(price.partition(".")[2].ljust(2, "0")) <= 0
+        ):
+            error.set("Enter a price greater than zero, such as 5 or 5.99.")
             return
         dollars, _, cents = price.partition(".")
         book = Book(

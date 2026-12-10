@@ -42,6 +42,10 @@ class CatalogVectorSearchTests(unittest.TestCase):
             if isinstance(call.kwargs["input"], list)
         ]
 
+    def test_vector_document_contains_the_book_price(self):
+        document = CatalogVectorSearch._book_document(self.store.books["B003"])
+        self.assertIn("Price: $5.00", document)
+
     def test_batches_persist_and_unchanged_titles_do_not_need_embeddings(self):
         index = CatalogVectorSearch(self.store, self.path)
         index.build()

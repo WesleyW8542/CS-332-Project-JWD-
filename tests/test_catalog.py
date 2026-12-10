@@ -55,7 +55,10 @@ class AddBookTests(unittest.TestCase):
 
     def test_duplicate_and_blank_fields_rejected(self):
         _, cat = catalog()
-        for bad in (self.new_book(id="B001"), self.new_book(title=" "), self.new_book(price_cents=-1)):
+        for bad in (
+            self.new_book(id="B001"), self.new_book(title=" "),
+            self.new_book(price_cents=0), self.new_book(price_cents=-1),
+        ):
             with self.assertRaises(ValueError):
                 cat.add_book(admin(), bad)
 

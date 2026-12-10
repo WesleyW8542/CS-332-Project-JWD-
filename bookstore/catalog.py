@@ -38,7 +38,7 @@ class Catalog:
             raise PermissionError("An active super-user is required.")
         if (not book.id.strip() or not book.title.strip()
                 or not book.author.strip() or not book.category.strip()
-                or book.price_cents < 0 or book.id in self.store.books):
+                or book.price_cents <= 0 or book.id in self.store.books):
             raise ValueError("Enter complete book details and a unique book ID.")
         if self.store.local_catalog is not None:
             self.store.local_catalog.save(book)

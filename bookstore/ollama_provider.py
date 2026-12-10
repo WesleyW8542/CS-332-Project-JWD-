@@ -193,7 +193,7 @@ class OllamaChatProvider:
                 continue
             if " " not in title and not (
                 words == title
-                or lookup.endswith(f" {title} ") and re.search(
+                or f" {title} " in lookup and re.search(
                     r"\b(?:book|written|wrote|author|cost|price|about)\b", words
                 )
                 or f'"{title}"' in question
@@ -204,11 +204,11 @@ class OllamaChatProvider:
 
     @staticmethod
     def _describe_book(book: Book, role: Role) -> str:
-        price = "Free ebook" if book.source_url else money(book.price_cents)
+        price = money(book.price_cents) if book.price_cents > 0 else "Free ebook"
         year_label = "Gutenberg release year" if book.source_url else "Publication year"
         year = book.year if book.year is not None else "unknown"
         lines = [f"{book.title} by {book.author}", f"{book.category} · {year_label}: {year} · {price}"]
-        if role is Role.VIP and not book.source_url:
+        if role is Role.VIP and book.price_cents > 0:
             lines.append(f"VIP price: {money(Accounts.purchase_price(book.price_cents, role))}")
         if book.description:
             lines.append(book.description)

@@ -33,7 +33,7 @@ class CatalogVectorSearch:
     BATCH_SIZE = 100
     BACKGROUND_THRESHOLD = 250
     # Change the collection version when the document format or embedding model changes.
-    COLLECTION_NAME = "catalog-nomic-embed-text-v1"
+    COLLECTION_NAME = "catalog-nomic-embed-text-v2"
 
     def __init__(
         self,
@@ -74,9 +74,11 @@ class CatalogVectorSearch:
     @staticmethod
     def _book_document(book: Book) -> str:
         year = book.year if book.year is not None else "unknown"
+        price = f"${book.price_cents / 100:.2f}" if book.price_cents > 0 else "Free"
         return (
             f"Title: {book.title}. Author: {book.author}. "
-            f"Category: {book.category}. Year: {year}. Description: {book.description}"
+            f"Category: {book.category}. Year: {year}. Price: {price}. "
+            f"Description: {book.description}"
         )
 
     def invalidate(self) -> None:

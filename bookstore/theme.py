@@ -100,6 +100,14 @@ def configure_styles(root: tk.Misc) -> None:
     style.configure("Nav.TMenubutton", background=PAPER, bordercolor=PAPER, lightcolor=PAPER,
                     darkcolor=PAPER, padding=(4, 8))
     style.map("Nav.TMenubutton", background=[("active", PAPER)], foreground=[("active", ACCENT)])
+    style.layout("Accent.TMenubutton", style.layout("Nav.TMenubutton"))
+    style.configure("Accent.TMenubutton", background=ACCENT, foreground=WHITE,
+                    bordercolor=ACCENT, lightcolor=ACCENT, darkcolor=ACCENT,
+                    padding=(12, 6))
+    style.map("Accent.TMenubutton",
+              background=[("pressed", ACCENT_HOVER), ("active", ACCENT_HOVER)],
+              lightcolor=[("active", ACCENT_HOVER)], darkcolor=[("active", ACCENT_HOVER)],
+              bordercolor=[("active", ACCENT_HOVER)])
 
     style.configure("TEntry", fieldbackground=FIELD, padding=8, bordercolor=FIELD,
                     lightcolor=FIELD, darkcolor=FIELD)

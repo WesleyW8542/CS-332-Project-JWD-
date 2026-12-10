@@ -1,8 +1,8 @@
 ﻿from io import BytesIO
-import re
 import wave
 
 from .models import Account, Role
+from .passwords import normalize_username
 from .storage import Store
 
 RATE = 16_000
@@ -65,6 +65,8 @@ def voice_features(sample: bytes) -> list[float]:
 class VoiceClassifier:
     """A local nearest-neighbor classifier for the course prototype."""
 
+    MATCH_THRESHOLD = 0.88
+
     def __init__(self, store: Store):
         self.store = store
 
@@ -78,22 +80,36 @@ class VoiceClassifier:
             for account_id, profiles in self.store.voice_profiles.items() if profiles
         ]
         scores.sort(reverse=True)
-        if not scores or scores[0][0] < 0.88:
+        if not scores or scores[0][0] < self.MATCH_THRESHOLD:
             return None
         if len(scores) > 1 and scores[0][0] - scores[1][0] < 0.025:
             return None
         return scores[0][1]
 
-    def enroll(self, username: str, samples: list[bytes], role: Role = Role.CUSTOMER) -> Account:
-        account_id = username.strip().casefold()
-        if not re.fullmatch(r"[a-z0-9_]{3,24}", account_id):
-            raise ValueError("Use 3 to 24 letters, digits, or underscores for the username.")
+    def verify(self, account_id: str, modality: str, sample: bytes) -> bool:
+        """Match a sample only against the explicitly selected account."""
+        if modality != "voice":
+            return False
+        profiles = self.store.voice_profiles.get(account_id, [])
+        if not profiles:
+            return False
+        features = voice_features(sample)
+        return max(
+            sum(left * right for left, right in zip(features, profile))
+            for profile in profiles
+        ) >= self.MATCH_THRESHOLD
+
+    def enroll(
+        self, username: str, samples: list[bytes], role: Role = Role.CUSTOMER,
+        password_hash: str = "",
+    ) -> Account:
+        account_id = normalize_username(username)
         if account_id in self.store.accounts:
             raise ValueError("That username already exists.")
         if len(samples) != 3:
             raise ValueError("Enrollment requires three voice samples.")
         profiles = [voice_features(sample) for sample in samples]
-        account = Account(account_id, role)
+        account = Account(account_id, role, password_hash=password_hash)
         with self.store.change_activity():
             self.store.accounts[account_id] = account
             self.store.voice_profiles[account_id] = profiles
