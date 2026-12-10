@@ -106,6 +106,15 @@ class ReviewerTests(unittest.TestCase):
         reviews.submit("cust", "B002", 4, "Good")
         self.assertEqual(len(store.reviews), 2)
 
+    def test_has_reviewed_tracks_each_customer_and_book(self):
+        store, reviews, _ = setup()
+        store.books["B002"] = Book("B002", "Other Book", "B. Author", "Fiction", 1901, 500)
+        self.assertFalse(reviews.has_reviewed("cust", "B001"))
+        reviews.submit("cust", "B001", 5, "Great")
+        self.assertTrue(reviews.has_reviewed("cust", "B001"))
+        self.assertFalse(reviews.has_reviewed("cust", "B002"))
+        self.assertFalse(reviews.has_reviewed("someone-else", "B001"))
+
     def test_blocked_review_does_not_count_as_the_one_review(self):
         store, reviews, _ = setup()
         with self.assertRaises(ValueError):

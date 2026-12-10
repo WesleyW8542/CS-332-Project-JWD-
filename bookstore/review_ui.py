@@ -2,7 +2,7 @@ import sqlite3
 import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk
 
-from .models import Account, Book
+from .models import Account, Book, Role
 from .reviews import Reviews
 from .theme import MUTED, PAPER, text_box
 
@@ -31,29 +31,38 @@ def show_reviews(parent, service: Reviews, book: Book, reviewer_id: str) -> None
     listing.tag_configure("comment", spacing1=2, spacing3=12)
     listing.tag_configure("empty", foreground=MUTED, font=("Segoe UI", 10, "italic"))
 
-    try:
-        service.reviewer(reviewer_id)
-        can_post = True
-    except PermissionError:
-        can_post = False
+    form_area = ttk.Frame(body)
+    form_area.pack(fill="x")
+    notice = ttk.Label(form_area, style="Muted.TLabel", wraplength=420)
+    form = ttk.Frame(form_area)
+    ttk.Label(form, text="Write a review", style="PanelHeading.TLabel").pack(anchor="w", pady=(16, 6))
+    star_row = ttk.Frame(form)
+    star_row.pack(anchor="w")
+    ttk.Label(star_row, text="Rating", style="Muted.TLabel").pack(side="left", padx=(0, 10))
+    stars = ttk.Combobox(star_row, values=STAR_CHOICES, state="readonly", width=16)
+    stars.pack(side="left")
+    stars.current(len(STAR_CHOICES) - 1)
+    ttk.Label(form, text="Comment", style="Muted.TLabel").pack(anchor="w", pady=(10, 4))
+    comment = text_box(form, width=56, height=4)
+    comment.pack(fill="x")
+    feedback = tk.StringVar(window)
+    feedback_label = ttk.Label(body, textvariable=feedback, wraplength=420)
+    feedback_label.pack(anchor="w", pady=6)
 
-    if not can_post:
-        ttk.Label(body, text="Sign in as an active customer to post a review.",
-                  style="Muted.TLabel").pack(anchor="w", pady=(16, 6))
-    else:
-        ttk.Label(body, text="Write a review", style="PanelHeading.TLabel").pack(anchor="w", pady=(16, 6))
-        star_row = ttk.Frame(body)
-        star_row.pack(anchor="w")
-        ttk.Label(star_row, text="Rating", style="Muted.TLabel").pack(side="left", padx=(0, 10))
-        stars = ttk.Combobox(star_row, values=STAR_CHOICES, state="readonly", width=16)
-        stars.pack(side="left")
-        stars.current(len(STAR_CHOICES) - 1)
-        ttk.Label(body, text="Comment", style="Muted.TLabel").pack(anchor="w", pady=(10, 4))
-        comment = text_box(body, width=56, height=4)
-        comment.pack(fill="x")
-        feedback = tk.StringVar(window)
-        feedback_label = ttk.Label(body, textvariable=feedback, wraplength=420)
-        feedback_label.pack(anchor="w", pady=6)
+    def posting_block() -> str | None:
+        """Why the session can't post a review of this book, or None if it can."""
+        try:
+            service.reviewer(reviewer_id)
+        except PermissionError as error:
+            account = service.store.accounts.get(reviewer_id)
+            if account is not None and account.suspended:
+                return "Suspended accounts can read reviews but not post them."
+            if account is not None and account.role is Role.ADMIN:
+                return "Super-users can read reviews but not post them."
+            return str(error)
+        if service.has_reviewed(reviewer_id, book.id):
+            return "You have reviewed this book. Each customer can post one review per title."
+        return None
 
     def refresh() -> None:
         reviews = [review for review in service.store.reviews if review.book_id == book.id]
@@ -70,7 +79,8 @@ def show_reviews(parent, service: Reviews, book: Book, reviewer_id: str) -> None
         if reviews:
             weights = [2 if review.verified_purchase else 1 for review in reviews]
             average = sum(review.stars * weight for review, weight in zip(reviews, weights)) / sum(weights)
-            summary.set(f"{len(reviews)} ratings · weighted average {average:.1f}/5")
+            noun = "rating" if len(reviews) == 1 else "ratings"
+            summary.set(f"{len(reviews)} {noun} · weighted average {average:.1f}/5")
         else:
             summary.set("0 ratings")
 
@@ -94,14 +104,32 @@ def show_reviews(parent, service: Reviews, book: Book, reviewer_id: str) -> None
         comment.delete("1.0", tk.END)
         refresh()
 
+    def update_form() -> bool:
+        """Show the form or the reason posting isn't possible; return whether it's shown."""
+        block = posting_block()
+        if block is None:
+            notice.pack_forget()
+            form.pack(fill="x")
+            post_button.pack(side="right", before=close_button)
+            return True
+        form.pack_forget()
+        notice.configure(text=block)
+        notice.pack(anchor="w", pady=(16, 6))
+        post_button.pack_forget()
+        return False
+
+    def post() -> None:
+        submit()
+        update_form()
+
     actions = ttk.Frame(body)
     actions.pack(fill="x")
-    if can_post:
-        ttk.Button(actions, text="Post review", style="Accent.TButton", command=submit).pack(side="right")
-    ttk.Button(actions, text="Close", command=window.destroy).pack(side="right", padx=(0, 8))
+    close_button = ttk.Button(actions, text="Close", command=window.destroy)
+    close_button.pack(side="right", padx=(0, 8))
+    post_button = ttk.Button(actions, text="Post review", style="Accent.TButton", command=post)
     window.bind("<Escape>", lambda _event: window.destroy())
     refresh()
-    if can_post:
+    if update_form():
         comment.focus_set()
     window.grab_set()
     parent.wait_window(window)

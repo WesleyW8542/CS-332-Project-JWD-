@@ -674,7 +674,7 @@ class BookstoreWindow:
             self.count.set(f"{len(books):,} titles in the catalog")
         else:
             books = self.sorted_books(self.filtered(self.base_books))
-            self.count.set(f"{len(books):,} titles" if books else "No books match")
+            self.count.set(f"{len(books):,} title{'' if len(books) == 1 else 's'}" if books else "No books match")
         self.current_books = books
 
         if self.mode == "list" and self.view != "home":
@@ -1043,9 +1043,20 @@ class BookstoreWindow:
     def open_reviews(self) -> None:
         book = self.selected_book()
         if book:
+            before = (self.customer.role, self.customer.suspended) if self.customer else None
             show_reviews(self.root, self.reviews, book, self.viewer_id)
             self.update_balance()
-            self.update_details()
+            if self.customer and (self.customer.role, self.customer.suspended) != before:
+                # A third blocked review demotes a VIP or suspends a customer:
+                # redraw the cards so prices and Buy buttons match the new status.
+                self.render()
+                if self.customer.suspended:
+                    self.say("Account suspended after three warnings. Contact a super-user to reopen it.",
+                             ok=False)
+                else:
+                    self.say("VIP status removed after three warnings.", ok=False)
+            else:
+                self.update_details()
 
     def add_book(self) -> None:
         book = add_book_dialog(self.root, self.catalog, self.actor)
