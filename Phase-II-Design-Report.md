@@ -406,6 +406,27 @@ build_chat_panel.clear_conversation() -> UI
   Discard any pending answer, empty the transcript, and show the welcome note and examples again
 ```
 
+#### Finance report
+
+```text
+is_finance_question(question) -> boolean
+  Case-fold the question and match finance terms such as revenue, profit, or fines collected
+  Leave public policy questions, such as the overspending fine, to the normal chat path
+
+build_report(store, actor, top_n) -> FinanceReport
+  Require an active SU
+  Sum book revenue, fines, and purchases from the purchase records
+  Rank the top sellers by purchase count and then book ID
+  Count customers and VIPs, list suspended customer IDs, and total customer balances
+
+FinanceReport.total_income_cents() -> cents
+  Return book revenue plus fines
+
+format_report(report) -> string
+  List revenue, fines, total income, purchases, customers and VIPs,
+    balances held, suspended accounts, and top sellers or no purchases yet
+```
+
 #### Local storage and rollback
 
 ```text
