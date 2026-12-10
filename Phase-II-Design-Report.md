@@ -406,6 +406,34 @@ build_chat_panel.clear_conversation() -> UI
   Discard any pending answer, empty the transcript, and show the welcome note and examples again
 ```
 
+#### Catalog vector index
+
+```text
+CatalogVectorSearch.__init__(store, index_path, query_embedding) -> CatalogVectorSearch
+  Keep the shared store and use the on-disk chroma_db folder when the Gutenberg catalog is loaded
+  Otherwise use a temporary in-memory collection, and mark the index as needing a refresh
+
+CatalogVectorSearch.invalidate() -> None
+  Mark the index as needing a refresh after a super-user adds a book
+
+CatalogVectorSearch.build() -> None
+  Skip if no refresh is needed
+  Lock the index folder so only one app updates it at a time, then sync the catalog
+  If the sync fails, mark the index as needing a refresh again and propagate the error
+
+CatalogVectorSearch.sync(books) -> None
+  Read the stored digest for every indexed book
+  Describe each book by title, author, category, year, and description and hash the text
+  Embed only new or changed books with nomic-embed-text in batches of 100 and save them
+  Delete entries for books no longer in the catalog
+
+CatalogVectorSearch.search(question, limit) -> list of (Book, distance)
+  Return nothing for a blank question or an empty catalog
+  Refresh the index first: in a background thread for catalogs over 250 books, otherwise immediately
+  Embed the question and query the closest books
+  Keep only books still in the catalog within distance 0.45
+```
+
 #### Finance report
 
 ```text
