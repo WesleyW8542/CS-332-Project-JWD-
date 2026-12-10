@@ -2,7 +2,7 @@
 import sqlite3
 from tkinter import messagebox, simpledialog
 
-from . import money
+from . import local_date, money
 from .accounts import Accounts
 from .models import Account
 
@@ -83,5 +83,5 @@ def show_account(parent, accounts: Accounts, customer: Account) -> None:
         book = store.books.get(purchase.book_id)
         title = book.title if book else purchase.book_id
         fine = f" + {money(purchase.fine_cents)} fine" if purchase.fine_cents else ""
-        history.append(f"{purchase.purchased_at[:10]}   {title}   {money(purchase.price_cents)}{fine}")
+        history.append(f"{local_date(purchase.purchased_at)}   {title}   {money(purchase.price_cents)}{fine}")
     messagebox.showinfo("My account", "\n".join(lines + (history or ["No purchases yet."])), parent=parent)

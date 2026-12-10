@@ -5,7 +5,7 @@
 | Course | CS 322 |
 | Project | AI-Enabled Multimodal Smart Bookstore |
 | Team | JWD |
-| Team members | Wesley Wu, Steve Corea, Mohammed Islam, [Everyone please fill this out] |
+| Team members | Wesley Wu, Steve Corea, Mohamed Ibrahim, Abeih Hamani, Mohammed Islam, [please fill this if your name is not here] |
 | Deadline | Tuesday, November 24, 2026, at 11:59 p.m. |
 | Submission | 322 report upload portal |
 
@@ -13,7 +13,7 @@
 
 ### System Overview
 
-The desktop bookstore brings together the Gutenberg catalog, locally added books, customer checkout, reviews, and super-user management. The desktop sends catalog, account, and review actions to `Catalog`, `Accounts`, and `Reviews`. These services share the working `Store`. The local catalog and account activity are stored in separate SQLite files. `Authentication` checks the session account against a microphone-based voice classifier; the chat classes are reserved for the Ollama/RAG phase.
+The desktop bookstore brings together the Gutenberg catalog, locally added books, customer checkout, reviews, and super-user management. The desktop sends catalog, account, and review actions to `Catalog`, `Accounts`, and `Reviews`. These services share the working `Store`. The local catalog and account activity are stored in separate SQLite files. `Authentication` checks the session account against a microphone-based voice classifier; `Chat` sends each question through `OllamaChatProvider`, which checks role access, retrieves matching store and catalog information with Chroma, and falls back to a local Ollama model.
 
 ### Collaboration Class Diagram
 ![Smart Bookstore class diagram](./diagrams/class-diagram.png)
@@ -28,13 +28,13 @@ The numbers match the team’s existing diagram exports. Alternate and exception
 | UC-02 Browse | Choose a category, author, or year, then open a title. Selecting a title records a view. | No matches gives an empty state. Visitors can open details and contribute to overall activity. | [Sequence](diagrams/useCase2.svg) |
 | UC-03 Search | Search by keywords, JPEG/PNG, or both. Image results rank by similarity against locally available references. | An unreadable image gives feedback. No matches leaves the search criteria available. | [Keyword](diagrams/useCase3.svg), [image](diagrams/useCase3_2.svg) |
 | UC-04 Recommendations | Return the top three based on personal activity for RC/VC and overall activity for VS/SU. | An RC/VC without history gets overall results. A small catalog returns fewer than three. | [Personal](diagrams/useCase4.svg), [overall](diagrams/useCase4_2.svg) |
-| UC-05 Chat | Planned. Check role access, retrieve relevant local material, and label the answer RAG or LLM. | Planned. Reject restricted queries and report an unavailable provider. | [RAG](diagrams/useCase5.svg), [LLM](diagrams/useCase5_2.svg) |
+| UC-05 Chat | Implemented. Check role access, retrieve relevant local material, and label the answer RAG or LLM. The chat window shows a thinking indicator, timestamped messages, a RAG or LLM badge, and a Clear conversation button, and opens only one window at a time. Signed-in customers can ask about their own balance, purchases, and warnings, and the super-user can ask for a finance report. | Implemented. Restricted team questions from non-super-users are rejected with an access-denied message. Finance-report questions from any other role are rejected the same way, and private account questions require a signed-in customer. An unavailable Ollama service or any other failure appears as an error message, and the chat stays usable. | [RAG](diagrams/useCase5.svg), [LLM](diagrams/useCase5_2.svg) |
 | UC-06 Purchase | Show the price and ask for confirmation, then record the purchase and debit the balance. VIPs receive 10% off. | Cancel leaves the balance alone. As shown in the team diagram, confirmed underfunded purchases charge the price plus a $1 fine and suspend the account if the resulting balance is negative. | [Petri net](diagrams/PN_UC6.svg), [normal](diagrams/useCase6.svg), [underfunded](diagrams/useCase6_2.svg) |
 | UC-07 Account and deposits | An active customer views balance, purchase history and warnings, then deposits a positive amount. | Invalid deposits leave the balance alone. A suspended customer needs a super-user to reopen the account. | [Sequence](diagrams/useCase7.svg) |
 | UC-08 Ratings and reviews | A signed-in RC or VC submits 1–5 stars and a comment, once per title. Mask prohibited terms, weight verified purchases at 2×, and derive the order-list status. | More than three prohibited words blocks the review and records a warning. Visitors, super-users, and suspended accounts can read reviews but not post them. A second review of the same title is rejected. | [Petri net](diagrams/PN_UC8.svg), [submission](diagrams/useCase8.svg), [order lists](diagrams/useCase8_2.svg) |
-| UC-09 Account status | Promote an eligible RC to VC. An SU can reopen a suspended account as RC with a deposit that restores a positive balance. | An RC with three warnings is suspended and a VC with three warnings is demoted. An insufficient reopening deposit leaves the account suspended. | [Petri net](diagrams/PN_UC9.svg), [status checks](diagrams/useCase9.svg), [reopening](diagrams/useCase9_2.svg) |
+| UC-09 Account status | Promote an eligible RC to VC unless the RC has more than two warnings. An SU can reopen a suspended account as RC with a deposit that restores a positive balance. | An RC with three warnings is suspended and a VC with three warnings is demoted. An insufficient reopening deposit leaves the account suspended. | [Petri net](diagrams/PN_UC9.svg), [status checks](diagrams/useCase9.svg), [reopening](diagrams/useCase9_2.svg) |
 | UC-10 Add book | An SU enters bibliographic details and price, optionally attaches a JPEG/PNG cover, and saves. | Invalid fields or an unreadable cover produce feedback. Cancel leaves the catalog alone. | [Sequence](diagrams/useCase10.svg) |
-| UC-11 Store and team information | An SU updates store and team notes and maintains the prohibited-word list. | The editing controls are restricted to an active SU. A failed save keeps the previous information. Retrieval indexing is scheduled for the chat phase. | [Sequence](diagrams/useCase11.svg) |
+| UC-11 Store and team information | An SU updates store and team notes and maintains the prohibited-word list. | The editing controls are restricted to an active SU. A failed save keeps the previous information. The chat assistant reads the current store and team notes when it answers. When an SU saves a book, the catalog index adds the new title without rebuilding the existing entries. | [Sequence](diagrams/useCase11.svg) |
 | Creative feature | Select a title and choose **Find similar books** to see up to five matches ranked by category and author. | If no similar titles exist, the catalog shows an empty state. | See the sequence diagram below. |
 
 ### Creative feature sequence
@@ -61,7 +61,7 @@ sequenceDiagram
 
 ### Implementation choices reflected in the code
 
-The voice path is implemented for UC-01. The class diagram also shows a face path and raw sample paths. The app stores only derived voice features in the local activity database and does not implement face capture. Monetary fields use integer cents. Browse history stores an aggregate count per viewer and title. Purchase records separately preserve timestamps, amounts, and fines. Store/team notes and prohibited terms persist now; the RAG indexing step stays in UC-05. Gutenberg entries link to their free ebook pages, and checkout applies to local paid entries.
+The voice path is implemented for UC-01. The class diagram also shows a face path and raw sample paths. The app stores only derived voice features in the local activity database and does not implement face capture. Monetary fields use integer cents. Browse history stores an aggregate count per viewer and title. Purchase records separately preserve timestamps, amounts, and fines. Store/team notes and prohibited terms persist now; the chat assistant (UC-05) reads them when it answers. Gutenberg entries link to their free ebook pages, and checkout applies to local paid entries.
 
 ## 3. E-R Diagram
 
@@ -312,7 +312,7 @@ Reviews.update_taboo_term(actor, term, remove) -> None
   If remove is true, discard the term if present, otherwise add it to the set
 ```
 
-#### Voice authentication and planned chat
+#### Voice authentication and chat
 
 ```text
 BiometricClassifier.identify(modality, sample) -> account ID or None
@@ -356,23 +356,38 @@ VoiceClassifier.enroll(username, samples, role) -> Account
 Chat.__init__(provider) -> Chat
   Keep a reference to the supplied provider
 
-Chat.answer(role, question) -> ChatAnswer
+Chat.answer(role, question, account) -> ChatAnswer
   Trim the question, reject blank input, and call the authorization check
   Ask the provider for a relevant local answer
   If a local answer exists, return it with source RAG
   Otherwise request a generated answer and return it with source LLM
 
-ChatProvider.authorize(role, question) -> None or access error
-  Planned provider: classify the requested data and check role permissions
+ChatProvider.authorize(role, question, account) -> None or access error
+  Ollama provider: reject finance questions from every role except an active super-user
+  Ollama provider: pass a super-user immediately
+  For other roles, embed the question and compare it with descriptions of restricted team information and with public store passages
+  Raise an access error when the closest match is restricted team information within the distance limit
   Deny restricted information before retrieval or generation
 
-ChatProvider.retrieve(role, question) -> string or None
-  Planned provider: search role-permitted store and team passages
-  Return a grounded answer when relevant or None when no passage meets the relevance rule
+ChatProvider.retrieve(role, question, account) -> string or None
+  Ollama provider: for a super-user finance question, return the finance report built from purchases and accounts
+  Ollama provider: for a customer question about their own balance, purchases, or warnings, answer from the signed-in account without calling a model
+  Ollama provider: return a book summary when a catalog title appears in the question
+  For book-related questions return the closest catalog match from the Chroma index
+  Otherwise search the role-permitted store passages, plus team notes for a super-user, with Chroma
+  Return the closest passage within the distance limit or None when no passage meets the relevance rule
 
 ChatProvider.generate(role, question) -> string or provider error
-  Planned provider: send the allowed question and public instructions to local Ollama
+  Ollama provider: send the allowed question to the local llama3.2:3b model
   Return the generated answer or surface a service failure to the chat screen
+
+show_chat(parent, chat, role, account) -> UI
+  If a chat window is already open, bring it to the front and return
+  Otherwise open a window with a scrolling transcript, example questions, a multi-line input field (Enter sends, Shift+Enter adds a line), a Send button, and a Clear conversation button
+  On send, show the question with a timestamp, disable the input, and show a thinking indicator
+  Ask the chat service in a background thread with the signed-in account and show the answer with its timestamp, a RAG or LLM badge, and a Copy answer link
+  Show access, availability, validation, or unexpected errors as error messages and re-enable the input
+  On Clear conversation, empty the transcript and discard any answer that is still pending
 ```
 
 #### Local storage and rollback
@@ -665,7 +680,25 @@ Use the separate super-user demo to test reopening `demo-suspended`, which begin
 
 ### Meeting Memos
 
+The team generally met every two weeks through Discord calls. Abeih organized the calls by checking everyone’s availability and arranging a suitable meeting day. The following summarizes the recurring meeting topics and agreements.
+
+System planning and design: Meetings focused on how to build the AI-Enabled Multimodal Smart Bookstore and translate the project requirements into a workable design. The group discussed the use case diagrams, the E-R diagram, and the organization of the system’s functionality. Some meetings focused specifically on developing and reviewing diagrams. Major design decisions were discussed collectively so that members understood the direction of the project.
+
+Division of responsibilities: The group agreed to divide the work among implementation, report preparation, and presentation preparation:
+
+Wesley and Mohammed were responsible for coding and implementing the system.
+
+Abeih, Steven, and Mohammed Ibrahim were responsible for preparing the report and preparing for the presentation.
+
+Mohammed and Mohammed Ibrahim are separate team members. The agreed division established clear responsibilities while allowing everyone to contribute to project discussions and decisions.
+
 ### Teamwork Concerns
+
+The team experienced occasional communication delays. Scheduling calls also required coordination around members’ availability. Abeih helped manage scheduling by checking with the group before arranging meetings, and the Discord calls provided opportunities to clarify questions and agree on the next steps.
+
+Overall, collaboration proceeded smoothly. The workload was divided fairly, and members were comfortable with their assigned responsibilities. No major concerns about unfair task distribution or ongoing conflict were reported.
+
+A continuing concern is maintaining consistency between the implementation, diagrams, report, and presentation. Since different members prepare these materials, changes should be communicated to the entire group. Reviewing the materials together can help ensure that the written design and presentation accurately describe the system.
 
 ## 7. Git Repository
 

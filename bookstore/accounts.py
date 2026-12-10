@@ -6,6 +6,9 @@ from .storage import Store
 
 
 class Accounts:
+    # More than this many warnings keeps a customer from being promoted to VIP.
+    WARNING_LIMIT = 2
+
     def __init__(self, store: Store):
         self.store = store
 
@@ -51,8 +54,11 @@ class Accounts:
             uuid4().hex, account_id, book_id, datetime.now(timezone.utc).isoformat(), total, fine
         ))
         account.suspended = account.balance_cents < 0
-        if not account.suspended and account.role is Role.CUSTOMER and (
-            account.purchases > 3 or account.spent_cents > 20_000
+        if (
+            not account.suspended
+            and account.role is Role.CUSTOMER
+            and self.store.warnings.get(account_id, 0) <= self.WARNING_LIMIT
+            and (account.purchases > 3 or account.spent_cents > 20_000)
         ):
             account.role = Role.VIP
 

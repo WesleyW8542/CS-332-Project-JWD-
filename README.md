@@ -1,5 +1,5 @@
 ﻿# CS-332-Project-JWD-
-Desktop bookstore with Project Gutenberg titles, keyword and image search, personalized recommendations, voice sign-in, checkout, and reviews. Ollama chat and retrieval are planned.
+Desktop bookstore with Project Gutenberg titles, keyword and image search, personalized recommendations, voice sign-in, checkout, reviews, and an Ollama-powered chat assistant.
 
 ## Run the bookstore
 
@@ -18,7 +18,7 @@ The sync command needs an internet connection and saves `pg_catalog.csv` on your
 
 ### Later launches
 
-Run `.\.venv\Scripts\python.exe -m bookstore` to reuse your local catalog. The shorter `python` commands below assume you have activated the environment or selected it in VS Code. Search and browse work offline. The year filter uses the ebook release year for Gutenberg titles and the publication year for locally added books. **Open free ebook** opens the title’s page in your browser. Run the sync command again whenever you want to refresh the catalog.
+Run `.\.venv\Scripts\python.exe -m bookstore` to reuse your local catalog. The shorter `python` commands below assume you have activated the environment with `.\.venv\Scripts\Activate.ps1` (the prompt then starts with `(.venv)`) or selected it in VS Code. If you see `No module named 'ollama'`, the environment is not active. If PowerShell blocks the activation script, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once. Search and browse work offline. The year filter uses the ebook release year for Gutenberg titles and the publication year for locally added books. **Read free ebook** (or **Read** on a cover) opens the title’s page in your browser. Run the sync command again whenever you want to refresh the catalog.
 
 ### Sign in and register
 
@@ -30,7 +30,7 @@ The main app saves account balances, purchase receipts, recommendations, ratings
 
 Use **Search by image** to select a JPEG or PNG. Text in the search box narrows the image matches. An SU can attach a searchable cover in **Add book**. For Gutenberg covers or interior images, put reference files under `book_images/` with names such as `PG-84.jpg` or `PG-84__figure.png`, using the ebook ID from its Gutenberg page. Image search covers the entries for which you have reference images.
 
-Select a book for **Ratings and reviews** or **Find similar books**. Anyone can read reviews. Only a signed-in registered customer or VIP can post one, and only once per title. Super-users can edit **Prohibited words**, inspect **Order lists**, or update **Store and team info**. **My account** shows the balance, warnings, and purchase history.
+Select a book for **Ratings & reviews** or **Similar books**. Anyone can read reviews. Only a signed-in registered customer or VIP can post one, and only once per title. Super-users open the **Admin tools** menu to edit **Prohibited words**, inspect **Order lists**, or update **Store and team info**. **My account** shows the balance, warnings, and purchase history.
 
 ### Recommendations
 
@@ -45,7 +45,7 @@ Open `python -m bookstore` to browse Gutenberg as a visitor. To try checkout, us
 | Registered customer | `python -m bookstore --demo` |
 | VIP customer | `python -m bookstore --demo-vip` |
 
-Both demos start with the same four sample books and a fresh $12 balance without a Gutenberg download. The VIP demo shows and applies a 10% discount. For example, an $8.00 book costs $7.20. Add `--list-books` to a launch command to list the books in the terminal.
+Both demos start with the same sixteen sample books and a fresh $12 balance without a Gutenberg download. The VIP demo shows and applies a 10% discount. For example, an $8.00 book costs $7.20. Add `--list-books` to a launch command to list the books in the terminal.
 
 Click **Add funds** to make a demo deposit. If you confirm a purchase above your balance, the app charges the purchase price plus a $1 fine and suspends the resulting negative account.
 
@@ -55,13 +55,65 @@ Click **Add funds** to make a demo deposit. If you confirm a purchase above your
 python -m bookstore --demo-admin
 ```
 
-1. Click **Add book**.
+1. Open **Admin tools** and choose **Add book**.
 2. Enter a title, author, category, publication year, and price in dollars, such as `9.50`.
 3. Click **Save book**. The app displays the new entry, and you can find it using search or browse.
 
-This mode opens with a demo super-user for testing the admin controls. The **Add book** button is available to active super-users. Books you save are stored in `local_catalog.sqlite3` and appear on later launches in super-user demo mode and in the main catalog. Git ignores this database, so each computer keeps its own additions.
+This mode opens with a demo super-user for testing the admin controls. The **Admin tools** menu is available to active super-users. Books you save are stored in `local_catalog.sqlite3` and appear on later launches in super-user demo mode and in the main catalog. Git ignores this database, so each computer keeps its own additions.
 
-To try reopening an account, click **Reopen account**, enter `demo-suspended`, and deposit more than $0.50. This demo account starts at −$0.50. Account balances and status reset when the app closes.
+To try reopening an account, open **Admin tools**, choose **Reopen account**, enter `demo-suspended`, and deposit more than $0.50. This demo account starts at −$0.50. Account balances and status reset when the app closes.
+
+
+## Chatbot setup
+
+The chatbot uses Ollama, Chroma, and local bookstore information. Answers are labeled `RAG` when retrieved from local information and `LLM` when generated from general model knowledge.
+
+Install and open Ollama, then download the required models:
+
+```bash
+ollama pull llama3.2:3b
+ollama pull nomic-embed-text
+```
+
+Run a demo:
+
+```bash
+python -m bookstore --demo
+```
+
+Select **Chat assistant** in the desktop application.
+
+### Browsing and using the chat assistant
+
+- The bookstore opens on a cover grid: recommendations, top-rated titles, and the rest of the collection, 24 at a time with **Show more books**. Use the nav bar for **All books**, **Recommendations**, **Top rated**, and **Categories**.
+- Narrow any view with the sidebar filters (category, free or for sale, author, year), the category chips under the title, or **Sort by**. The grid and list buttons switch between covers and a table.
+- Select a book to open its details panel with price, rating, and actions. Press **Esc** or the close button to hide it, and **Ctrl+F** to jump to the search box.
+- Select **Ask the assistant about it** to open the assistant with an editable question about the selected title.
+- Real covers are downloaded in the background from Open Library, with the Project Gutenberg cover as a fallback, and cached in `cover_cache/` (ignored by Git). Only the title and author are sent. A generated cover shows until the download finishes or when no cover exists. Set the environment variable `BOOKSTORE_COVERS=off` to keep the app offline.
+
+- Type a question and press **Enter** or click **Send**. A "Thinking" indicator shows while the assistant answers, and the input is disabled until the answer arrives.
+- Your messages and the assistant's answers have different colors and alignment. Each message shows a timestamp, and assistant answers carry a `RAG` or `LLM` badge.
+- Access-denied, Ollama-unavailable, and other error messages appear in red. The window stays usable after an error.
+- **Clear** empties the transcript. An answer that is still loading when you clear is discarded.
+- The assistant opens beside the catalog so you can keep browsing. **Close** (or **Esc**) brings back the book details. Reopen the assistant to continue the conversation.
+
+Current chatbot features:
+
+- Public store-information retrieval
+- Restricted team information for super-users
+- Exact book lookup
+- Semantic book recommendations
+- General Ollama fallback
+- Role-based access checks
+- `RAG` and `LLM` source labels
+- Private answers about your own balance, purchases, and warnings for signed-in customers
+- Super-user finance report covering revenue, fines, purchases, top sellers, and suspended accounts
+- Chat window with a thinking indicator, timestamps, a scrollbar, a clear button, example questions, a Copy answer link, and Shift+Enter for new lines
+
+Super-users can add knowledge through **Store and team info**. Detailed book descriptions improve semantic recommendations.
+
+The semantic vector index is stored on disk in `chroma_db/` (ignored by Git), is built in batches, and reuses stored vectors on later runs, so the complete Gutenberg catalog is not re-embedded each time. When a super-user saves a book, only the new title is indexed.
+
 
 ## Run the tests
 
@@ -69,7 +121,7 @@ To try reopening an account, click **Reopen account**, enter `demo-suspended`, a
 python -m unittest discover -s tests -t .
 ```
 
-The tests cover checkout, fines, VIP pricing and promotion, reopening, reviews and warnings, order lists, recommendations, and the SQLite activity store. They use only the standard library and do not need a microphone, Gutenberg download, or display.
+Install `requirements.txt` first. The tests cover checkout, fines, VIP pricing and promotion, reopening, who can post reviews, warnings, order lists, recommendations, read-alikes, the SQLite activity store, the finance report, and the chat and cover helpers. They do not need a microphone, a Gutenberg download, or a running Ollama server.
 
 ## Code guide
 
@@ -82,11 +134,16 @@ The tests cover checkout, fines, VIP pricing and promotion, reopening, reviews a
 | `reviews.py` | Ratings, purchaser weighting, taboo terms, warnings, and order status |
 | `integrations.py` | Authentication and role-aware RAG/LLM interfaces |
 | `__main__.py` and `desktop.py` | Terminal commands and desktop interface |
+| `theme.py` | Colors, ttk styles, and shared widgets (rounded buttons, scrolling frames) |
+| `cover_art.py` and `cover_fetch.py` | Cover images: real covers downloaded in the background and cached, with generated covers as a fallback |
 | `admin.py` | Super-user book entry, cover attachment, and store/team information |
 | `activity.py` | Transactional local account and activity storage |
 | `auth_ui.py` and `voice.py` | Microphone enrollment and voice matching |
 | `image_search.py` | Matching against stored covers and interior images |
 | `review_ui.py` | Ratings, reviews, prohibited words, and order lists |
 | `gutenberg.py` | Download and parse the official catalog |
+| `ollama_provider.py` | Role authorization, RAG retrieval, catalog routing, and Ollama fallback |
+| `catalog_vectors.py` | Chroma semantic catalog indexing and search |
+| `chat_ui.py` | Docked chat panel with timestamped messages, a thinking indicator, conversation controls, and background responses |
 
-The chatbot and Ollama/RAG integration are pending. The [Phase II design report](Phase-II-Design-Report.md) maps workflows to the team’s diagrams.
+UC-05 (chat) includes the docked assistant, account-aware private answers, the super-user finance report, persistent catalog indexing that updates when a book is added, and automated tests. Run the tests with `python -m unittest discover -s tests -t .`.
