@@ -56,7 +56,7 @@ class DemoStoreTests(unittest.TestCase):
 
     def test_team_details_do_not_leak_into_public_store_information(self):
         public = self.store.store_info.casefold()
-        for restricted in ("JWD", "Wesley", "Steve", "Mohamed", "Abeih"):
+        for restricted in ("JWD", "Wesley", "Steve", "Mohammed", "Abeih"):
             with self.subTest(term=restricted):
                 self.assertIn(restricted.casefold(), self.store.team_info.casefold())
                 self.assertNotIn(restricted.casefold(), public)

@@ -353,8 +353,8 @@ def demo_store() -> Store:
         ),
         team_info=(
             "The team name is JWD.\n"
-            "The team members are Wesley Wu, Steve Corea, Mohamed "
-            "Ibrahim, and Abeih Hamani.\n"
+            "The team members are Wesley Wu, Steve Corea, Mohammed "
+            "Ibrahim, Abeih Hamani, and Mohammed Islam.\n"
             "Steve Corea is one of the team members.\n"
             "The team built the AI-Enabled Multimodal Smart Bookstore as "
             "a course project."

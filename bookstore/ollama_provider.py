@@ -166,7 +166,10 @@ class OllamaChatProvider:
             "balance": f"Your balance is {money(account.balance_cents)}.",
             "count": f"You have made {account.purchases} purchases.",
             "spent": f"You have spent {money(account.spent_cents)} on books.",
-            "warnings": f"You have {self.store.warnings.get(account.id, 0)} warnings.",
+            "warnings": "You have {} warning{}.".format(
+                self.store.warnings.get(account.id, 0),
+                "" if self.store.warnings.get(account.id, 0) == 1 else "s",
+            ),
             "status": f"Your account is active. Your role is {account.role.value}.",
         }
         if "history" in fields:
