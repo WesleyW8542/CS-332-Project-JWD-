@@ -565,23 +565,35 @@ capture(parent, title, label) -> WAV bytes or None
   Show the recording prompt in a temporary window
   Read the microphone and close the temporary window even if capture fails
 
+parse_amount(entry) -> cents or None
+  Accept a positive dollar amount with up to two decimal places and an optional dollar sign
+  Convert it to cents, or return None for invalid input
+
+minimum_reopen_cents(balance_cents) -> cents
+  Return the smallest deposit that brings the balance above zero
+
+purchase_rows(store, account_id) -> list of (date, title, price, fine)
+  List the account's purchases newest first, with the local date and any fine
+
 ask_amount(parent, title, prompt) -> cents or None
   Ask for a dollar amount and return None if cancelled
-  Validate a positive amount with up to two decimal places
-  Convert valid input to cents and re-prompt after invalid input
+  Parse it and re-prompt after invalid input
 
 deposit_funds(parent, accounts, customer) -> success text or None
   Ask for the deposit, then update the account within an activity transaction
   Show errors, or return the new balance and deposited amount as text
 
 reopen_account(parent, accounts, admin) -> success text or None
-  Show currently suspended accounts, then require a listed account ID and deposit amount
+  Report when no accounts are suspended
+  Otherwise open a modal listing each suspended account's balance, warnings, and minimum deposit
+  Fill the deposit field with the selected account's minimum
   Call the super-user reopening operation within an activity transaction
-  Report failure or return the reopened account ID and balance as text
+  Show invalid amounts or failures in the dialog, or close and return the reopened account ID and balance
 
 show_account(parent, accounts, customer) -> UI
-  Show account ID, role, status, balance, warnings, and most recent purchases first
-  Display each receipt's date, title, price, and fine when present
+  Open a modal with the account ID, role, status, balance, and warnings
+  Explain how to reopen a suspended account
+  Show the purchase history as a table of date, title, price, and fine, or No purchases yet
 
 add_book_dialog(parent, catalog, actor) -> Book or None
   Open a modal with title, author, category, year, price, description, and cover controls
