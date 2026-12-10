@@ -75,7 +75,8 @@ def configure_styles(root: tk.Misc) -> None:
         style.map(f"{name}.TButton", background=[("active", PAPER)],
                   lightcolor=[("active", PAPER)], darkcolor=[("active", PAPER)],
                   bordercolor=[("active", PAPER)],
-                  foreground=[("active", ACCENT_HOVER if color == ACCENT else ACCENT)])
+                  foreground=[("disabled", "#a7a39b"),
+                              ("active", ACCENT_HOVER if color == ACCENT else ACCENT)])
     style.configure("Link.TButton", padding=(0, 2), font=SMALL_FONT)
     style.configure("Icon.TButton", padding=(8, 4), width=0, background=PAPER,
                     lightcolor=PAPER, darkcolor=PAPER, bordercolor=PAPER, foreground=MUTED,
