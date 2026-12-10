@@ -31,19 +31,29 @@ def show_reviews(parent, service: Reviews, book: Book, reviewer_id: str) -> None
     listing.tag_configure("comment", spacing1=2, spacing3=12)
     listing.tag_configure("empty", foreground=MUTED, font=("Segoe UI", 10, "italic"))
 
-    ttk.Label(body, text="Write a review", style="PanelHeading.TLabel").pack(anchor="w", pady=(16, 6))
-    star_row = ttk.Frame(body)
-    star_row.pack(anchor="w")
-    ttk.Label(star_row, text="Rating", style="Muted.TLabel").pack(side="left", padx=(0, 10))
-    stars = ttk.Combobox(star_row, values=STAR_CHOICES, state="readonly", width=16)
-    stars.pack(side="left")
-    stars.current(len(STAR_CHOICES) - 1)
-    ttk.Label(body, text="Comment", style="Muted.TLabel").pack(anchor="w", pady=(10, 4))
-    comment = text_box(body, width=56, height=4)
-    comment.pack(fill="x")
-    feedback = tk.StringVar(window)
-    feedback_label = ttk.Label(body, textvariable=feedback, wraplength=420)
-    feedback_label.pack(anchor="w", pady=6)
+    try:
+        service.reviewer(reviewer_id)
+        can_post = True
+    except PermissionError:
+        can_post = False
+
+    if not can_post:
+        ttk.Label(body, text="Sign in as an active customer to post a review.",
+                  style="Muted.TLabel").pack(anchor="w", pady=(16, 6))
+    else:
+        ttk.Label(body, text="Write a review", style="PanelHeading.TLabel").pack(anchor="w", pady=(16, 6))
+        star_row = ttk.Frame(body)
+        star_row.pack(anchor="w")
+        ttk.Label(star_row, text="Rating", style="Muted.TLabel").pack(side="left", padx=(0, 10))
+        stars = ttk.Combobox(star_row, values=STAR_CHOICES, state="readonly", width=16)
+        stars.pack(side="left")
+        stars.current(len(STAR_CHOICES) - 1)
+        ttk.Label(body, text="Comment", style="Muted.TLabel").pack(anchor="w", pady=(10, 4))
+        comment = text_box(body, width=56, height=4)
+        comment.pack(fill="x")
+        feedback = tk.StringVar(window)
+        feedback_label = ttk.Label(body, textvariable=feedback, wraplength=420)
+        feedback_label.pack(anchor="w", pady=6)
 
     def refresh() -> None:
         reviews = [review for review in service.store.reviews if review.book_id == book.id]
@@ -86,11 +96,13 @@ def show_reviews(parent, service: Reviews, book: Book, reviewer_id: str) -> None
 
     actions = ttk.Frame(body)
     actions.pack(fill="x")
-    ttk.Button(actions, text="Post review", style="Accent.TButton", command=submit).pack(side="right")
+    if can_post:
+        ttk.Button(actions, text="Post review", style="Accent.TButton", command=submit).pack(side="right")
     ttk.Button(actions, text="Close", command=window.destroy).pack(side="right", padx=(0, 8))
     window.bind("<Escape>", lambda _event: window.destroy())
     refresh()
-    comment.focus_set()
+    if can_post:
+        comment.focus_set()
     window.grab_set()
     parent.wait_window(window)
 

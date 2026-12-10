@@ -60,6 +60,13 @@ class AddBookTests(unittest.TestCase):
                 cat.add_book(admin(), bad)
 
 
+class ReadAlikeTests(unittest.TestCase):
+    def test_matches_rank_by_category_and_author(self):
+        store, cat = catalog()
+        self.assertEqual([b.id for b in cat.read_alikes(store.books["B002"])], ["B003"])
+        self.assertEqual([b.id for b in cat.read_alikes(store.books["B001"])], ["B004"])
+
+
 class RecommendationTests(unittest.TestCase):
     def test_visitor_sees_most_viewed_and_bought(self):
         store, cat = catalog()

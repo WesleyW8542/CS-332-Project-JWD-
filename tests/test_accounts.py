@@ -1,5 +1,6 @@
 import unittest
 
+from bookstore import money
 from bookstore.accounts import Accounts
 from bookstore.models import Account, Book, Role
 from bookstore.reviews import Reviews
@@ -150,6 +151,14 @@ class ReopenTests(unittest.TestCase):
         for amount in (0, -5):
             with self.assertRaises(ValueError):
                 accounts.deposit("cust", amount)
+
+
+
+class MoneyTests(unittest.TestCase):
+    def test_formats_cents(self):
+        self.assertEqual(money(0), "$0.00")
+        self.assertEqual(money(123_456), "$1,234.56")
+        self.assertEqual(money(-350), "-$3.50")
 
 
 if __name__ == "__main__":

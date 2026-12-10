@@ -30,7 +30,7 @@ The main app saves account balances, purchase receipts, recommendations, ratings
 
 Use **Search by image** to select a JPEG or PNG. Text in the search box narrows the image matches. An SU can attach a searchable cover in **Add book**. For Gutenberg covers or interior images, put reference files under `book_images/` with names such as `PG-84.jpg` or `PG-84__figure.png`, using the ebook ID from its Gutenberg page. Image search covers the entries for which you have reference images.
 
-Select a book for **Ratings & reviews** or **Similar books**. Super-users open the **Admin tools** menu to edit **Prohibited words**, inspect **Order lists**, or update **Store and team info**. **My account** shows the balance, warnings, and purchase history.
+Select a book for **Ratings & reviews** or **Similar books**. Anyone can read reviews. Only a signed-in registered customer or VIP can post one, and only once per title. Super-users open the **Admin tools** menu to edit **Prohibited words**, inspect **Order lists**, or update **Store and team info**. **My account** shows the balance, warnings, and purchase history.
 
 ### Recommendations
 
@@ -114,6 +114,14 @@ Super-users can add knowledge through **Store and team info**. Detailed book des
 
 The semantic vector index is stored on disk in `chroma_db/` (ignored by Git), is built in batches, and reuses stored vectors on later runs, so the complete Gutenberg catalog is not re-embedded each time. When a super-user saves a book, only the new title is indexed.
 
+
+## Run the tests
+
+```powershell
+python -m unittest discover -s tests -t .
+```
+
+Install `requirements.txt` first. The tests cover checkout, fines, VIP pricing and promotion, reopening, who can post reviews, warnings, order lists, recommendations, read-alikes, the SQLite activity store, the finance report, and the chat and cover helpers. They do not need a microphone, a Gutenberg download, or a running Ollama server.
 
 ## Code guide
 

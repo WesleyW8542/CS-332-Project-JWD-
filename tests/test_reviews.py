@@ -1,6 +1,6 @@
 import unittest
 
-from bookstore.models import Account, Review, Role
+from bookstore.models import Account, Book, Review, Role
 from bookstore.reviews import Reviews
 from tests.helpers import admin, make_store
 
@@ -75,9 +75,43 @@ class SubmitTests(unittest.TestCase):
 
     def test_purchaser_review_is_verified(self):
         store, reviews, _ = setup()
+        store.accounts["buyer"] = Account("buyer", Role.CUSTOMER)
+        store.purchase_counts[("buyer", "B001")] = 1
         self.assertFalse(reviews.submit("cust", "B001", 5, "ok").verified_purchase)
-        store.purchase_counts[("cust", "B001")] = 1
-        self.assertTrue(reviews.submit("cust", "B001", 5, "ok").verified_purchase)
+        self.assertTrue(reviews.submit("buyer", "B001", 5, "ok").verified_purchase)
+
+
+class ReviewerTests(unittest.TestCase):
+    def test_visitors_unknown_ids_and_admins_cannot_review(self):
+        store, reviews, _ = setup()
+        store.accounts["root"] = admin()
+        for reviewer in ("@visitor", "nobody", "", "root"):
+            with self.assertRaises(PermissionError):
+                reviews.submit(reviewer, "B001", 5, "Great")
+        self.assertEqual(store.reviews, [])
+
+    def test_registered_customer_and_vip_can_review(self):
+        store, reviews, _ = setup()
+        store.accounts["vip"] = Account("vip", Role.VIP)
+        reviews.submit("cust", "B001", 5, "Great")
+        reviews.submit("vip", "B001", 4, "Good")
+        self.assertEqual(len(store.reviews), 2)
+
+    def test_one_review_per_customer_and_book(self):
+        store, reviews, _ = setup()
+        store.books["B002"] = Book("B002", "Other Book", "B. Author", "Fiction", 1901, 500)
+        reviews.submit("cust", "B001", 5, "Great")
+        with self.assertRaises(ValueError):
+            reviews.submit("cust", "B001", 1, "Changed my mind")
+        reviews.submit("cust", "B002", 4, "Good")
+        self.assertEqual(len(store.reviews), 2)
+
+    def test_blocked_review_does_not_count_as_the_one_review(self):
+        store, reviews, _ = setup()
+        with self.assertRaises(ValueError):
+            reviews.submit("cust", "B001", 1, BLOCKED)
+        reviews.submit("cust", "B001", 4, "Fine after all")
+        self.assertEqual(len(store.reviews), 1)
 
 
 def add(store, stars, count, verified=False):
