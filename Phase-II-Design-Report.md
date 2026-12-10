@@ -35,7 +35,7 @@ The numbers match the team’s existing diagram exports. Alternate and exception
 | UC-09 Account status | Promote an eligible RC to VC unless the RC has more than two warnings. An SU can reopen a suspended account as RC with a deposit that restores a positive balance. | An RC with three warnings is suspended and a VC with three warnings is demoted. An insufficient reopening deposit leaves the account suspended. | [Petri net](diagrams/PN_UC9.svg), [status checks](diagrams/useCase9.svg), [reopening](diagrams/useCase9_2.svg) |
 | UC-10 Add book | An SU enters bibliographic details and price, optionally attaches a JPEG/PNG cover, and saves. | Invalid fields or an unreadable cover produce feedback. Cancel leaves the catalog alone. | [Sequence](diagrams/useCase10.svg) |
 | UC-11 Store and team information | An SU updates store and team notes and maintains the prohibited-word list. | The editing controls are restricted to an active SU. A failed save keeps the previous information. The chat assistant reads the current store and team notes when it answers. When an SU saves a book, the catalog index adds the new title without rebuilding the existing entries. | [Sequence](diagrams/useCase11.svg) |
-| Creative feature | Select a title and choose **Find similar books** to see up to five matches ranked by category and author. | If no similar titles exist, the catalog shows an empty state. | See the sequence diagram below. |
+| Creative feature | Select a title and choose **Similar books** in the details panel to see up to five matches ranked by category and author. | If no similar titles exist, the catalog shows an empty state. | See the sequence diagram below. |
 
 ### Creative feature sequence
 
@@ -45,7 +45,7 @@ sequenceDiagram
     participant Desktop
     participant Catalog
     participant Store
-    Reader->>Desktop: Select a book and choose Find similar books
+    Reader->>Desktop: Select a book and choose Similar books
     Desktop->>Catalog: read_alikes(book)
     Catalog->>Store: Read catalog entries
     Store-->>Catalog: Available titles
