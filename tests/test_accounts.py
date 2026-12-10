@@ -2,6 +2,7 @@ import unittest
 
 from bookstore.accounts import Accounts
 from bookstore.models import Account, Book, Role
+from bookstore.reviews import Reviews
 from tests.helpers import admin, make_store
 
 
@@ -88,6 +89,36 @@ class PromotionTests(unittest.TestCase):
         accounts.checkout("cust", "B001")
         accounts.checkout("cust", "B002")
         self.assertIs(customer.role, Role.VIP)
+
+
+class WarningPromotionTests(unittest.TestCase):
+    def test_two_warnings_do_not_block_promotion(self):
+        store, accounts, customer = store_with(balance=100_000)
+        store.warnings["cust"] = 2
+        for _ in range(4):
+            accounts.checkout("cust", "B001")
+        self.assertIs(customer.role, Role.VIP)
+
+    def test_more_than_two_warnings_block_promotion(self):
+        store, accounts, customer = store_with(balance=100_000)
+        store.warnings["cust"] = 3
+        for _ in range(5):
+            accounts.checkout("cust", "B001")
+        self.assertIs(customer.role, Role.CUSTOMER)
+        self.assertEqual(customer.purchases, 5)
+
+    def test_demoted_vip_with_high_spend_stays_regular_after_a_purchase(self):
+        store, accounts, customer = store_with(
+            balance=100_000, role=Role.VIP, purchases=10, spent_cents=50_000
+        )
+        store.taboo_terms = {"bad", "ugly", "awful", "worst"}
+        reviews = Reviews(store)
+        for _ in range(3):
+            with self.assertRaises(ValueError):
+                reviews.submit("cust", "B001", 1, "bad ugly awful worst")
+        self.assertIs(customer.role, Role.CUSTOMER)
+        accounts.checkout("cust", "B001")
+        self.assertIs(customer.role, Role.CUSTOMER)
 
 
 class ReopenTests(unittest.TestCase):
