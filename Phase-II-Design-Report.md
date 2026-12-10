@@ -480,7 +480,8 @@ Store.change_activity() -> context manager
   Otherwise return a no-op context for demo data
 
 demo_store() -> Store
-  Build the fixed four-book catalog and one RC with an opening balance of 1200 cents
+  Build the fixed sixteen-book catalog, each title with a description for semantic search
+  Add one RC with an opening balance of 1200 cents and sample store and team notes
   Return their in-memory store
 
 Activity.__init__(path) -> Activity
