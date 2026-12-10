@@ -452,102 +452,157 @@ Activity.save(state) -> None
 #### Desktop window and event handlers
 
 ```text
-configure_styles(root) -> UI
-  Set Tk theme, fonts, colors, spacing, and styles for table, cards, buttons, and feedback
-
 launch(store, demo, actor) -> None
   Run the desktop window for the current actor
   If it returned a session change, reopen with the returned actor
   Otherwise exit
 
 run_window(store, demo, actor) -> (session changed, next actor)
-  Create services and the window, attach role-appropriate actions, and populate recommendations
-  Run the Tk event loop until the window closes or the user switches sessions
-  Return the session change flag and actor selected by the handlers
+  Build a BookstoreWindow for the actor and run it until it closes
 
-run_window.add_filter(label, options) -> combobox
-  Add a label and read-only selector to the filter row
-  Select its first option and return the selector
+BookstoreWindow.__init__(store, demo, actor) -> BookstoreWindow
+  Create Catalog, Accounts, Reviews, and Chat services on the shared store
+  Record the chat role, the signed-in customer if any, and the viewer ID (@visitor when signed out)
+  Apply the shared styles and start the background cover loader
+  Build the top bar, navigation bar, page header, status line, sidebar, results area,
+    details panel, and docked assistant
+  Bind Ctrl+F to the search box and Esc to closing the open side panel
+  Show the balance box, fill the filter options, and open the home view
 
-run_window.refresh_filters() -> UI
-  Collect unique categories, authors, and known years
-  Fill each dropdown with its Any option and sorted values
+BookstoreWindow.run() -> (session changed, next actor)
+  Run the Tk event loop, stop the cover loader, and return the session result
 
-run_window.update_balance() -> UI
-  Show actor role and balance for a customer and show suspension if applicable
-  Toggle the deposit control based on suspension
-  For other actors show the super-user or Gutenberg label
+BookstoreWindow.build_topbar() -> UI
+  Add the logo, the keyword box with Search and Search by image, and the account controls
+  Show Register and Sign in to a visitor, My account and Add funds to a customer,
+    and Sign out to any signed-in user outside demo mode
+  Add a box showing who is signed in and the customer's balance
 
-run_window.selected_book() -> Book or None
-  Read the selected catalog row ID and resolve it in the store
+BookstoreWindow.build_nav() -> UI
+  Add Home, All books, Recommendations, Top rated, and a Categories menu
+  For an active SU add an Admin tools menu with Add book, Reopen account,
+    Prohibited words, Order lists, and Store and team info
+  Add the Chat assistant button
 
-run_window.record_selection(event) -> UI
-  If a newly selected book differs from the last viewed row, record the view in an activity transaction
-  Report a storage error, remember the selection, and refresh the details panel
+BookstoreWindow.build_filters(parent) -> UI
+  Add collapsible sidebar sections for the top categories, Free ebooks and For sale,
+    and author and year selectors, followed by Clear all filters
 
-run_window.update_details() -> UI
-  Render the selected book's title, author, category, year, description, and applicable price
-  For Gutenberg entries provide the free ebook link
-  Enable reviews and similar books for a selected entry
-  Enable paid checkout only for an active customer with a selected local book
+BookstoreWindow.build_details(panel) -> UI
+  Add a scrolling summary, a buy button, Ratings & reviews, Similar books,
+    and Ask the assistant about it
 
-run_window.show(books, label) -> UI
-  Clear the selection and replace table rows with up to 250 results
-  Display the result count or empty-state text and refresh the details panel
+BookstoreWindow.refresh_filter_options() -> UI
+  Count titles per category and keep the eight largest for the sidebar and six for the chips
+  Show free and for-sale counts and fill the author and year selectors with sorted values
+  Fill the Categories menu with the fifteen largest categories
 
-run_window.reset_filters() -> UI
-  Set each category, author, and year control to its Any option
+BookstoreWindow.filtered(books) -> list of Book
+  Keep books in a checked category, with the selected author and year,
+    and matching Free ebooks or For sale when only one is checked
 
-run_window.browse() -> UI
-  Clear keyword input and convert current filters to browse arguments
-  Filter results to the exact displayed author when an author option is selected
-  Display browse results
+BookstoreWindow.sorted_books(books) -> list of Book
+  Apply the chosen sort: recommended order, title, author, price either way,
+    newest first, or purchase-weighted rating
 
-run_window.search(event) -> UI
-  Reset dropdowns and search using the current keyword text
-  Display search results or all books for blank text
+BookstoreWindow.set_view(view, title, books, crumb) -> UI
+  Record the view and its books, set the title and breadcrumb, show the first 24, and render
 
-run_window.search_image() -> UI
+BookstoreWindow.show_home() -> UI
+  Clear filters and keywords and render the home shelves
+
+BookstoreWindow.show_all() / recommend() / top_rated() -> UI
+  Show every title, the actor's top three, or reviewed titles by weighted rating and count
+
+BookstoreWindow.search(event) -> UI
+  Show the home view for blank text, otherwise clear filters and show the keyword matches
+
+BookstoreWindow.search_image() -> UI
   Ask for a JPEG or PNG and stop if cancelled
-  Load the file and search using its bytes and current keywords
-  Report unreadable images or display ranked matches and reset dropdowns
+  Search with its bytes and the current keywords and show the ranked matches
+  Report an unreadable or oversized image
 
-run_window.recommend() -> UI
-  Reset dropdowns and clear the keyword box
-  Display the top three for the current actor
+BookstoreWindow.similar_books() -> UI
+  If a book is selected, show its read-alike results
 
-run_window.checkout() -> UI
+BookstoreWindow.pick_category(name) / toggle_category(name) -> UI
+  Select a category from the menu or a chip and refresh the results
+
+BookstoreWindow.filters_changed() -> UI
+  Leave the home view for All books, update the title, and render from the first page
+
+BookstoreWindow.reset_filters() / clear_filters() -> UI
+  Uncheck every filter and set author and year to Any, then refresh unless on the home view
+
+BookstoreWindow.render() -> UI
+  Highlight the active nav item and chips, then filter and sort the current books
+  Show the count or No books match and draw the grid, or the table in list mode
+  Refresh the details panel
+
+BookstoreWindow.render_table(books) -> UI
+  Fill the table with up to 250 rows and keep the selected row selected
+  Ask the user to narrow the results when more titles match
+
+BookstoreWindow.render_grid(books) -> UI
+  Draw the home shelves, an empty state, or a cover card per book up to the shown count
+  Add Show more books when titles remain
+
+BookstoreWindow.render_home(inner) -> UI
+  Show Recommended for you (Popular right now for a visitor or SU), topped up with read-alikes
+  Show Top rated by readers when any reviews exist, then the rest of the collection
+
+BookstoreWindow.make_card(parent, book) -> card
+  Draw the cover, title, author, price (with the list price struck through for a VIP),
+    and a Read, Buy, or View button
+  Request the real cover in the background when no local cover exists
+
+BookstoreWindow.select(book_id) -> UI
+  Highlight the card and record a view in an activity transaction if the book changed
+  Report a storage error, open the details panel unless the assistant is open, and refresh it
+
+BookstoreWindow.update_details() -> UI
+  Show the cover, title, author, category, year, weighted rating, price, and description
+  Show Read free ebook for Gutenberg entries and the VIP price for a VIP
+  Enable the buy button for free ebooks and for an active customer
+
+BookstoreWindow.update_balance() -> UI
+  Show the customer's role and balance, marking a suspended account and disabling Add funds
+  Otherwise show the super-user or visitor label
+
+BookstoreWindow.checkout() -> UI
   Stop if nothing is selected
   If the book has a Gutenberg URL, open it and report browser failure
   Otherwise calculate the customer's price, explain any fine, and request confirmation
   If confirmed, run checkout inside an activity transaction
-  On success display the purchase, new balance, fine, and suspension when applicable
+  On success display the purchase, fine, and suspension when applicable, and refresh the balance
   On a service or storage error display feedback and keep the saved balance unchanged
 
-run_window.similar_books() -> UI
-  If a book is selected, display its read-alike results
+BookstoreWindow.open_reviews() -> UI
+  If a book is selected, open its review dialog for the current viewer
+  Refresh the balance and details after the dialog closes
 
-run_window.open_reviews() -> UI
-  If a book is selected, open its review dialog for the current reviewer
-  Refresh balance and purchase controls after the dialog closes
-
-run_window.add_book() -> UI
+BookstoreWindow.add_book() -> UI
   Open the SU form and stop if cancelled
-  Refresh filters, show and select the saved book, and display confirmation
-  Skip recording this programmatic selection as a customer view
+  Mark the chat's catalog index for an update, refresh the filters, and show and select the new book
 
-run_window.switch_session(new_actor) -> UI
+BookstoreWindow.switch_session(new_actor) -> UI
   Save the replacement actor, flag a session change, and close the current window
 
-run_window.sign_in() -> UI
+BookstoreWindow.sign_in() -> UI
   Run the voice dialog and switch sessions only if it returns an account
 
-run_window.add_funds() -> UI
-  Run the customer's deposit dialog and show its success message
-  Refresh the balance after a completed deposit
+BookstoreWindow.add_funds() -> UI
+  Run the customer's deposit dialog, show its success message, and refresh the balance
 
-run_window.manage_reopening() -> UI
+BookstoreWindow.manage_reopening() -> UI
   Run the SU reopening dialog and display the result if completed
+
+BookstoreWindow.open_assistant(draft) / close_assistant() -> UI
+  Show the docked assistant in place of the details panel, with an optional draft question
+  On close, return to the details panel if a book is selected
+
+BookstoreWindow.ask_assistant_about_book(similar) -> UI
+  Open the assistant with an editable question about the selected book or similar books
 ```
 
 #### Dialogs and administrative controls
