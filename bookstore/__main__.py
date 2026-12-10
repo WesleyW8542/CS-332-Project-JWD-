@@ -62,6 +62,8 @@ def main() -> None:
         actor = store.accounts.get("demo-customer")
         if args.demo_admin:
             actor = Account("demo-admin", Role.ADMIN)
+            # Register the demo super-user like an enrolled one, so account lookups find it.
+            store.accounts[actor.id] = actor
             suspended = Account("demo-suspended", Role.CUSTOMER, balance_cents=-50, suspended=True)
             store.accounts[suspended.id] = suspended
         elif args.demo_vip:
