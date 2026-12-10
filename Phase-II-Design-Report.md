@@ -794,20 +794,21 @@ show_order_lists(parent, service) -> UI
 
 | Screen | Controls and visible results |
 | --- | --- |
-| Visitor catalog | Keyword and image search, category/author/year filters, top three, Register and Sign in |
-| Book details | Description, price or free ebook link, ratings and reviews, similar books |
-| Customer desktop | My account, Add funds, VIP pricing when applicable, and purchase confirmation |
-| Super-user desktop | Add book, Reopen account, Prohibited words, Order lists, and Store and team info |
+| Visitor catalog | Keyword and image search, Home, All books, Recommendations, Top rated, and Categories, sidebar filters, category chips, sort, grid or list view, Register and Sign in |
+| Book details | Cover, rating, description, price or Read free ebook, Buy book, Ratings & reviews, Similar books, and Ask the assistant about it |
+| Customer desktop | Balance box, My account, Add funds, VIP prices and badges when applicable, and purchase confirmation |
+| Super-user desktop | Admin tools menu with Add book, Reopen account, Prohibited words, Order lists, and Store and team info |
+| Chat assistant | Docked beside the catalog with example questions, RAG or LLM badges, Copy answer, Clear, and Close |
 
-**Figure 1. Visitor catalog.** The main app opens in visitor mode with Gutenberg titles and access to browsing, search, voice registration, and sign-in.
+**Figure 1. Visitor catalog.** The main app opens in visitor mode on a cover grid of popular titles and the collection, with search, navigation, sidebar filters, voice registration, and sign-in.
 
 ![Visitor catalog and recommendations](docs/screenshots/visitor-catalog.png)
 
-**Figure 2. Ratings and reviews.** A selected book opens a panel for reading and posting reviews.
+**Figure 2. Ratings and reviews.** **Ratings & reviews** in the details panel opens the reviews for a book. A signed-in customer can post one review per title; other users see a sign-in prompt.
 
 ![Book review dialog](docs/screenshots/ratings-and-reviews.png)
 
-**Figure 3. Super-user desktop and book entry.** The action row groups catalog management, account reopening, moderation, and store or team notes. The **Add book** form accepts metadata, a price, and an optional cover.
+**Figure 3. Super-user desktop and book entry.** The **Admin tools** menu groups catalog management, account reopening, moderation, order lists, and store or team notes. The **Add book** form accepts metadata, a price, and an optional cover.
 
 ![Super-user catalog controls](docs/screenshots/super-user-catalog.png)
 
@@ -817,7 +818,7 @@ show_order_lists(parent, service) -> UI
 
 Run `python -m bookstore --demo` from the repository root to start with a $12.00 balance.
 
-1. Select *Pride and Prejudice*. Review the $8.00 price before clicking **Buy selected book**.
+1. Select *Pride and Prejudice* to open its details panel. Review the $8.00 price before clicking **Buy book**.
 
    ![Book details and checkout button at the starting balance](docs/screenshots/checkout-book-details.png)
 
@@ -825,11 +826,11 @@ Run `python -m bookstore --demo` from the repository root to start with a $12.00
 
    ![Successful purchase and remaining balance](docs/screenshots/checkout-success.png)
 
-3. Select the $6.50 *Frankenstein*. Cancel once to verify the $4.00 balance stays in place. Try again and confirm. The app charges $6.50 plus the $1.00 fine. The balance becomes −$3.50, the account is suspended, and purchase and deposit controls are disabled.
+3. Select the $6.50 *Frankenstein*. Cancel once to verify the $4.00 balance stays in place. Try again and confirm. The app charges $6.50 plus the $1.00 fine. The balance becomes −$3.50, the account is suspended, **Buy book** and **Add funds** are disabled, and the cards show **View** instead of **Buy**.
 
    ![Negative balance and suspended account following checkout](docs/screenshots/checkout-suspended.png)
 
-Use the separate super-user demo to test reopening `demo-suspended`, which begins at −$0.50. Depositing $0.50 leaves the account suspended; depositing $0.75 reopens it at $0.25. The main app persists these account changes across sessions.
+Use the separate super-user demo (`python -m bookstore --demo-admin`) and choose **Admin tools** › **Reopen account** to test reopening `demo-suspended`, which begins at −$0.50. Depositing $0.50 leaves the account suspended; depositing $0.75 reopens it at $0.25. The main app persists these account changes across sessions.
 
 ## 6. Group Meetings and Teamwork
 
