@@ -250,9 +250,10 @@ image_signature(data) -> 64-bit edge hash and 48 color values
   Compare each horizontally adjacent pair to form 64 bits
   Resize RGB pixels to 4 by 4 and flatten the channels
 
-rank_images(query, books, directory) -> ordered list of Book
+rank_images(query, books, directory, cover_directory) -> ordered list of Book
   Compute the query signature and group supported local files by book ID in the filename
-  Compare each candidate's stored cover and its local reference files
+  Index the covers downloaded into the cover cache by their cache key
+  Compare each candidate's stored cover, its local reference files, and its downloaded cover
   Skip unreadable local reference files
   Keep the best distance per book if it is at most 0.22
   Return books sorted by ascending distance and book ID

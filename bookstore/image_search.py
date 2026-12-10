@@ -1,6 +1,7 @@
 ﻿from io import BytesIO
 from pathlib import Path
 
+from .cover_fetch import CACHE_DIR, _key as cover_key
 from .models import Book
 
 IMAGE_DIR = Path(__file__).resolve().parent.parent / "book_images"
@@ -38,7 +39,10 @@ def image_signature(data: bytes) -> tuple[int, tuple[int, ...]]:
     return bits, colors
 
 
-def rank_images(query: bytes, books: list[Book], directory: Path = IMAGE_DIR) -> list[Book]:
+def rank_images(query: bytes, books: list[Book], directory: Path = IMAGE_DIR,
+                cover_directory: Path = CACHE_DIR) -> list[Book]:
+    """Rank books by how closely their stored cover, local reference images, or
+    downloaded cover matches the query image."""
     query_bits, query_colors = image_signature(query)
     assets: dict[str, list[Path]] = {}
     if directory.is_dir():
@@ -46,6 +50,10 @@ def rank_images(query: bytes, books: list[Book], directory: Path = IMAGE_DIR) ->
             if file.is_file() and file.suffix.lower() in IMAGE_EXTENSIONS:
                 book_id = file.stem.split("__", 1)[0]
                 assets.setdefault(book_id, []).append(file)
+    # Covers downloaded for the catalog grid, named by cover_fetch's cache key.
+    downloaded: dict[str, Path] = {}
+    if cover_directory.is_dir():
+        downloaded = {file.stem: file for file in cover_directory.glob("*.jpg") if file.is_file()}
 
     def distance(data: bytes) -> float:
         bits, colors = image_signature(data)
@@ -56,7 +64,10 @@ def rank_images(query: bytes, books: list[Book], directory: Path = IMAGE_DIR) ->
     matches = []
     for book in books:
         scores = [distance(book.cover)] if book.cover else []
-        for path in assets.get(book.id, ()):
+        paths = list(assets.get(book.id, ()))
+        if cover_key(book.id) in downloaded:
+            paths.append(downloaded[cover_key(book.id)])
+        for path in paths:
             try:
                 scores.append(distance(read_image(path)))
             except (OSError, ValueError):
