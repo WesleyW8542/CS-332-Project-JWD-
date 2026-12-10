@@ -5,7 +5,7 @@
 | Course | CS 322 |
 | Project | AI-Enabled Multimodal Smart Bookstore |
 | Team | JWD |
-| Team members | Wesley Wu, Steve Corea, Mohamed Ibrahim, Abeih Hamani, Mohammed Islam, [please fill this if your name is not here] |
+| Team members | Wesley Wu, Steve Corea, Mohammed Ibrahim, Abeih Hamani, Mohammed Islam |
 | Deadline | Tuesday, November 24, 2026, at 11:59 p.m. |
 | Submission | 322 report upload portal |
 
@@ -844,7 +844,7 @@ Division of responsibilities: The group agreed to divide the work among implemen
 
 Wesley and Mohammed were responsible for coding and implementing the system.
 
-Abeih, Steven, and Mohammed Ibrahim were responsible for preparing the report and preparing for the presentation.
+Abeih, Steve, and Mohammed Ibrahim were responsible for preparing the report and preparing for the presentation.
 
 Mohammed and Mohammed Ibrahim are separate team members. The agreed division established clear responsibilities while allowing everyone to contribute to project discussions and decisions.
 
