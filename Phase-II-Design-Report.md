@@ -5,7 +5,7 @@
 | Course | CS 322 |
 | Project | AI-Enabled Multimodal Smart Bookstore |
 | Team | JWD |
-| Team members | Wesley Wu, Steve Corea, Mohamed Ibrahim, Abeih Hamani, Mohammed Islam, [please fill this if your name is not here] |
+| Team members | Wesley Wu, Steve Corea, Mohammed Ibrahim, Abeih Hamani, Mohammed Islam |
 | Deadline | Tuesday, November 24, 2026, at 11:59 p.m. |
 | Submission | 322 report upload portal |
 
@@ -16,7 +16,16 @@
 The desktop bookstore brings together the Gutenberg catalog, locally added books, customer checkout, reviews, and super-user management. The desktop sends catalog, account, and review actions to `Catalog`, `Accounts`, and `Reviews`. These services share the working `Store`. The local catalog and account activity are stored in separate SQLite files. `Authentication` checks the session account against a microphone-based voice classifier; `Chat` sends each question through `OllamaChatProvider`, which checks role access, retrieves matching store and catalog information with Chroma, and falls back to a local Ollama model.
 
 ### Collaboration Class Diagram
-![Smart Bookstore class diagram](./diagrams/class-diagram.png)
+
+The first diagram shows the classes as implemented. The second is the team's original design, kept for comparison.
+
+**Current implementation.**
+
+![Smart Bookstore class diagram as implemented](./diagrams/class-diagram.png)
+
+**Original design.**
+
+![Smart Bookstore original design class diagram](./diagrams/class-diagram-original.png)
 
 ## 2. Use Cases
 
@@ -28,14 +37,14 @@ The numbers match the team’s existing diagram exports. Alternate and exception
 | UC-02 Browse | Choose a category, author, or year, then open a title. Selecting a title records a view. | No matches gives an empty state. Visitors can open details and contribute to overall activity. | [Sequence](diagrams/useCase2.svg) |
 | UC-03 Search | Search by keywords, JPEG/PNG, or both. Image results rank by similarity against locally available references. | An unreadable image gives feedback. No matches leaves the search criteria available. | [Keyword](diagrams/useCase3.svg), [image](diagrams/useCase3_2.svg) |
 | UC-04 Recommendations | Return the top three based on personal activity for RC/VC and overall activity for VS/SU. | An RC/VC without history gets overall results. A small catalog returns fewer than three. | [Personal](diagrams/useCase4.svg), [overall](diagrams/useCase4_2.svg) |
-| UC-05 Chat | Implemented. Check role access, retrieve relevant local material, and label the answer RAG or LLM. The chat window shows a thinking indicator, timestamped messages, a RAG or LLM badge, and a Clear conversation button, and opens only one window at a time. Signed-in customers can ask about their own balance, purchases, and warnings, and the super-user can ask for a finance report. | Implemented. Restricted team questions from non-super-users are rejected with an access-denied message. Finance-report questions from any other role are rejected the same way, and private account questions require a signed-in customer. An unavailable Ollama service or any other failure appears as an error message, and the chat stays usable. | [RAG](diagrams/useCase5.svg), [LLM](diagrams/useCase5_2.svg) |
+| UC-05 Chat | Implemented. Check role access, retrieve relevant local material, and label the answer RAG or LLM. The assistant opens docked beside the catalog and shows example questions, a thinking indicator, timestamped messages, a RAG or LLM badge, a Copy answer link, and a Clear button. Signed-in customers can ask about their own balance, purchases, and warnings, and the super-user can ask for a finance report. | Implemented. Restricted team questions from non-super-users are rejected with an access-denied message. Finance-report questions from any other role are rejected the same way, and private account questions require a signed-in customer. An unavailable Ollama service or any other failure appears as an error message, and the chat stays usable. | [RAG](diagrams/useCase5.svg), [LLM](diagrams/useCase5_2.svg) |
 | UC-06 Purchase | Show the price and ask for confirmation, then record the purchase and debit the balance. VIPs receive 10% off. | Cancel leaves the balance alone. As shown in the team diagram, confirmed underfunded purchases charge the price plus a $1 fine and suspend the account if the resulting balance is negative. | [Petri net](diagrams/PN_UC6.svg), [normal](diagrams/useCase6.svg), [underfunded](diagrams/useCase6_2.svg) |
 | UC-07 Account and deposits | An active customer views balance, purchase history and warnings, then deposits a positive amount. | Invalid deposits leave the balance alone. A suspended customer needs a super-user to reopen the account. | [Sequence](diagrams/useCase7.svg) |
 | UC-08 Ratings and reviews | A signed-in RC or VC submits 1–5 stars and a comment, once per title. Mask prohibited terms, weight verified purchases at 2×, and derive the order-list status. | More than three prohibited words blocks the review and records a warning. Visitors, super-users, and suspended accounts can read reviews but not post them. A second review of the same title is rejected. | [Petri net](diagrams/PN_UC8.svg), [submission](diagrams/useCase8.svg), [order lists](diagrams/useCase8_2.svg) |
 | UC-09 Account status | Promote an eligible RC to VC unless the RC has more than two warnings. An SU can reopen a suspended account as RC with a deposit that restores a positive balance. | An RC with three warnings is suspended and a VC with three warnings is demoted. An insufficient reopening deposit leaves the account suspended. | [Petri net](diagrams/PN_UC9.svg), [status checks](diagrams/useCase9.svg), [reopening](diagrams/useCase9_2.svg) |
 | UC-10 Add book | An SU enters bibliographic details and price, optionally attaches a JPEG/PNG cover, and saves. | Invalid fields or an unreadable cover produce feedback. Cancel leaves the catalog alone. | [Sequence](diagrams/useCase10.svg) |
 | UC-11 Store and team information | An SU updates store and team notes and maintains the prohibited-word list. | The editing controls are restricted to an active SU. A failed save keeps the previous information. The chat assistant reads the current store and team notes when it answers. When an SU saves a book, the catalog index adds the new title without rebuilding the existing entries. | [Sequence](diagrams/useCase11.svg) |
-| Creative feature | Select a title and choose **Find similar books** to see up to five matches ranked by category and author. | If no similar titles exist, the catalog shows an empty state. | See the sequence diagram below. |
+| Creative feature | Select a title and choose **Similar books** in the details panel to see up to five matches ranked by category and author. | If no similar titles exist, the catalog shows an empty state. | See the sequence diagram below. |
 
 ### Creative feature sequence
 
@@ -45,7 +54,7 @@ sequenceDiagram
     participant Desktop
     participant Catalog
     participant Store
-    Reader->>Desktop: Select a book and choose Find similar books
+    Reader->>Desktop: Select a book and choose Similar books
     Desktop->>Catalog: read_alikes(book)
     Catalog->>Store: Read catalog entries
     Store-->>Catalog: Available titles
@@ -61,7 +70,7 @@ sequenceDiagram
 
 ### Implementation choices reflected in the code
 
-The voice path is implemented for UC-01. The class diagram also shows a face path and raw sample paths. The app stores only derived voice features in the local activity database and does not implement face capture. Monetary fields use integer cents. Browse history stores an aggregate count per viewer and title. Purchase records separately preserve timestamps, amounts, and fines. Store/team notes and prohibited terms persist now; the chat assistant (UC-05) reads them when it answers. Gutenberg entries link to their free ebook pages, and checkout applies to local paid entries.
+The current class diagram is drawn from the code; its source is `diagrams/class-diagram.mmd`. The original design also planned a face path, stored sample files, and a `BiometricStore`. `Authentication` accepts a face or voice modality, but only the voice path (`VoiceClassifier`) is implemented for UC-01. The app stores only derived voice features in the local activity database and does not implement face capture. Monetary fields use integer cents. Browse history stores an aggregate count per viewer and title. Purchase records separately preserve timestamps, amounts, and fines. Store/team notes and prohibited terms persist now; the chat assistant (UC-05) reads them when it answers. Gutenberg entries link to their free ebook pages, and checkout applies to local paid entries.
 
 ## 3. E-R Diagram
 
@@ -74,9 +83,9 @@ erDiagram
     BOOK ||--o{ PURCHASE : recorded_for
     ACCOUNT o|--o{ BOOK_VIEW : generates
     BOOK ||--o{ BOOK_VIEW : receives
-    ACCOUNT o|--o{ REVIEW : writes
+    ACCOUNT ||--o{ REVIEW : writes
     BOOK ||--o{ REVIEW : receives
-    ACCOUNT o|--o| WARNING_COUNT : accumulates
+    ACCOUNT ||--o| WARNING_COUNT : accumulates
     BOOK {
         string id PK
         string title
@@ -115,14 +124,14 @@ erDiagram
     }
     REVIEW {
         int activity_position PK
-        string reviewer_id
+        string reviewer_id FK
         string book_id FK
         int stars
         string comment
         boolean verified_purchase
     }
     WARNING_COUNT {
-        string reviewer_id PK
+        string reviewer_id PK, FK
         int count
     }
     PROHIBITED_TERM {
@@ -144,8 +153,8 @@ erDiagram
 | VoiceProfile | PK/FK `account_id`; three feature vectors |
 | Purchase | PK `id`; FK `account_id`, FK `book_id`, UTC purchase time, price cents, fine cents |
 | BookView | Composite key `viewer_id` and `book_id`; count. The visitor key identifies the local visitor role. |
-| Review | Logical key `activity_position` (the position in the review list), reviewer ID, FK `book_id`, stars, masked comment, verified-purchase flag |
-| WarningCount | PK `reviewer_id`; count |
+| Review | Logical key `activity_position` (the position in the review list), FK `reviewer_id` (an RC or VC account), FK `book_id`, stars, masked comment, verified-purchase flag. The pair `reviewer_id` and `book_id` is unique, because a customer reviews a title once. |
+| WarningCount | PK/FK `reviewer_id`; count |
 | ProhibitedTerm | PK normalized term |
 | StoreInformation | Singleton with logical key `activity_id` equal to 1, store notes, and team notes |
 
@@ -381,13 +390,78 @@ ChatProvider.generate(role, question) -> string or provider error
   Ollama provider: send the allowed question to the local llama3.2:3b model
   Return the generated answer or surface a service failure to the chat screen
 
-show_chat(parent, chat, role, account) -> UI
-  If a chat window is already open, bring it to the front and return
-  Otherwise open a window with a scrolling transcript, example questions, a multi-line input field (Enter sends, Shift+Enter adds a line), a Send button, and a Clear conversation button
-  On send, show the question with a timestamp, disable the input, and show a thinking indicator
-  Ask the chat service in a background thread with the signed-in account and show the answer with its timestamp, a RAG or LLM badge, and a Copy answer link
-  Show access, availability, validation, or unexpected errors as error messages and re-enable the input
-  On Clear conversation, empty the transcript and discard any answer that is still pending
+example_questions(role) -> list of (label, question)
+  Return the recommendation and store-hours examples
+  Add the team question for an SU, otherwise the VIP question
+
+build_chat_panel(dock, chat, role, account, close) -> focus function
+  Build the docked assistant with Clear and Close, a scrolling transcript, example questions,
+    a multi-line input field (Enter sends, Shift+Enter adds a line), and a Send button
+  Show the welcome note and the examples, then return a function that focuses the input
+    and fills in an editable draft question
+
+build_chat_panel.submit() -> UI
+  Ignore blank input or a pending answer
+  Show the question with a timestamp, hide the examples, disable the input, and show a thinking indicator
+  Ask the chat service in a background thread with the signed-in account
+
+build_chat_panel.check_response() -> UI
+  Poll for the background answer and discard answers from before the last Clear
+  Show the answer with its timestamp, a RAG or LLM badge, and a Copy answer link
+  Show access, Ollama-unavailable, validation, or unexpected errors as error messages
+  Re-enable the input
+
+build_chat_panel.clear_conversation() -> UI
+  Discard any pending answer, empty the transcript, and show the welcome note and examples again
+```
+
+#### Catalog vector index
+
+```text
+CatalogVectorSearch.__init__(store, index_path, query_embedding) -> CatalogVectorSearch
+  Keep the shared store and use the on-disk chroma_db folder when the Gutenberg catalog is loaded
+  Otherwise use a temporary in-memory collection, and mark the index as needing a refresh
+
+CatalogVectorSearch.invalidate() -> None
+  Mark the index as needing a refresh after a super-user adds a book
+
+CatalogVectorSearch.build() -> None
+  Skip if no refresh is needed
+  Lock the index folder so only one app updates it at a time, then sync the catalog
+  If the sync fails, mark the index as needing a refresh again and propagate the error
+
+CatalogVectorSearch.sync(books) -> None
+  Read the stored digest for every indexed book
+  Describe each book by title, author, category, year, and description and hash the text
+  Embed only new or changed books with nomic-embed-text in batches of 100 and save them
+  Delete entries for books no longer in the catalog
+
+CatalogVectorSearch.search(question, limit) -> list of (Book, distance)
+  Return nothing for a blank question or an empty catalog
+  Refresh the index first: in a background thread for catalogs over 250 books, otherwise immediately
+  Embed the question and query the closest books
+  Keep only books still in the catalog within distance 0.45
+```
+
+#### Finance report
+
+```text
+is_finance_question(question) -> boolean
+  Case-fold the question and match finance terms such as revenue, profit, or fines collected
+  Leave public policy questions, such as the overspending fine, to the normal chat path
+
+build_report(store, actor, top_n) -> FinanceReport
+  Require an active SU
+  Sum book revenue, fines, and purchases from the purchase records
+  Rank the top sellers by purchase count and then book ID
+  Count customers and VIPs, list suspended customer IDs, and total customer balances
+
+FinanceReport.total_income_cents() -> cents
+  Return book revenue plus fines
+
+format_report(report) -> string
+  List revenue, fines, total income, purchases, customers and VIPs,
+    balances held, suspended accounts, and top sellers or no purchases yet
 ```
 
 #### Local storage and rollback
@@ -415,7 +489,8 @@ Store.change_activity() -> context manager
   Otherwise return a no-op context for demo data
 
 demo_store() -> Store
-  Build the fixed four-book catalog and one RC with an opening balance of 1200 cents
+  Build the fixed sixteen-book catalog, each title with a description for semantic search
+  Add one RC with an opening balance of 1200 cents and sample store and team notes
   Return their in-memory store
 
 Activity.__init__(path) -> Activity
@@ -452,102 +527,191 @@ Activity.save(state) -> None
 #### Desktop window and event handlers
 
 ```text
-configure_styles(root) -> UI
-  Set Tk theme, fonts, colors, spacing, and styles for table, cards, buttons, and feedback
-
 launch(store, demo, actor) -> None
   Run the desktop window for the current actor
   If it returned a session change, reopen with the returned actor
   Otherwise exit
 
 run_window(store, demo, actor) -> (session changed, next actor)
-  Create services and the window, attach role-appropriate actions, and populate recommendations
-  Run the Tk event loop until the window closes or the user switches sessions
-  Return the session change flag and actor selected by the handlers
+  Build a BookstoreWindow for the actor and run it until it closes
 
-run_window.add_filter(label, options) -> combobox
-  Add a label and read-only selector to the filter row
-  Select its first option and return the selector
+BookstoreWindow.__init__(store, demo, actor) -> BookstoreWindow
+  Create Catalog, Accounts, Reviews, and Chat services on the shared store
+  Record the chat role, the signed-in customer if any, and the viewer ID (@visitor when signed out)
+  Apply the shared styles and start the background cover loader
+  Build the top bar, navigation bar, page header, status line, sidebar, results area,
+    details panel, and docked assistant
+  Bind Ctrl+F to the search box and Esc to closing the open side panel
+  Show the balance box, fill the filter options, and open the home view
 
-run_window.refresh_filters() -> UI
-  Collect unique categories, authors, and known years
-  Fill each dropdown with its Any option and sorted values
+BookstoreWindow.run() -> (session changed, next actor)
+  Run the Tk event loop, stop the cover loader, and return the session result
 
-run_window.update_balance() -> UI
-  Show actor role and balance for a customer and show suspension if applicable
-  Toggle the deposit control based on suspension
-  For other actors show the super-user or Gutenberg label
+BookstoreWindow.build_topbar() -> UI
+  Add the logo, the keyword box with Search and Search by image, and the account controls
+  Show Register and Sign in to a visitor, My account and Add funds to a customer,
+    and Sign out to any signed-in user outside demo mode
+  Add a box showing who is signed in and the customer's balance
 
-run_window.selected_book() -> Book or None
-  Read the selected catalog row ID and resolve it in the store
+BookstoreWindow.build_nav() -> UI
+  Add Home, All books, Recommendations, Top rated, and a Categories menu
+  For an active SU add an Admin tools menu with Add book, Reopen account,
+    Prohibited words, Order lists, and Store and team info
+  Add the Chat assistant button
 
-run_window.record_selection(event) -> UI
-  If a newly selected book differs from the last viewed row, record the view in an activity transaction
-  Report a storage error, remember the selection, and refresh the details panel
+BookstoreWindow.build_filters(parent) -> UI
+  Add collapsible sidebar sections for the top categories, Free ebooks and For sale,
+    and author and year selectors, followed by Clear all filters
 
-run_window.update_details() -> UI
-  Render the selected book's title, author, category, year, description, and applicable price
-  For Gutenberg entries provide the free ebook link
-  Enable reviews and similar books for a selected entry
-  Enable paid checkout only for an active customer with a selected local book
+BookstoreWindow.build_details(panel) -> UI
+  Add a scrolling summary, a buy button, Ratings & reviews, Similar books,
+    and Ask the assistant about it
 
-run_window.show(books, label) -> UI
-  Clear the selection and replace table rows with up to 250 results
-  Display the result count or empty-state text and refresh the details panel
+BookstoreWindow.refresh_filter_options() -> UI
+  Count titles per category and keep the eight largest for the sidebar and six for the chips
+  Show free and for-sale counts and fill the author and year selectors with sorted values
+  Fill the Categories menu with the fifteen largest categories
 
-run_window.reset_filters() -> UI
-  Set each category, author, and year control to its Any option
+BookstoreWindow.filtered(books) -> list of Book
+  Keep books in a checked category, with the selected author and year,
+    and matching Free ebooks or For sale when only one is checked
 
-run_window.browse() -> UI
-  Clear keyword input and convert current filters to browse arguments
-  Filter results to the exact displayed author when an author option is selected
-  Display browse results
+BookstoreWindow.sorted_books(books) -> list of Book
+  Apply the chosen sort: recommended order, title, author, price either way,
+    newest first, or purchase-weighted rating
 
-run_window.search(event) -> UI
-  Reset dropdowns and search using the current keyword text
-  Display search results or all books for blank text
+BookstoreWindow.set_view(view, title, books, crumb) -> UI
+  Record the view and its books, set the title and breadcrumb, show the first 24, and render
 
-run_window.search_image() -> UI
+BookstoreWindow.show_home() -> UI
+  Clear filters and keywords and render the home shelves
+
+BookstoreWindow.show_all() / recommend() / top_rated() -> UI
+  Show every title, the actor's top three, or reviewed titles by weighted rating and count
+
+BookstoreWindow.search(event) -> UI
+  Show the home view for blank text, otherwise clear filters and show the keyword matches
+
+BookstoreWindow.search_image() -> UI
   Ask for a JPEG or PNG and stop if cancelled
-  Load the file and search using its bytes and current keywords
-  Report unreadable images or display ranked matches and reset dropdowns
+  Search with its bytes and the current keywords and show the ranked matches
+  Report an unreadable or oversized image
 
-run_window.recommend() -> UI
-  Reset dropdowns and clear the keyword box
-  Display the top three for the current actor
+BookstoreWindow.similar_books() -> UI
+  If a book is selected, show its read-alike results
 
-run_window.checkout() -> UI
+BookstoreWindow.pick_category(name) / toggle_category(name) -> UI
+  Select a category from the menu or a chip and refresh the results
+
+BookstoreWindow.filters_changed() -> UI
+  Leave the home view for All books, update the title, and render from the first page
+
+BookstoreWindow.reset_filters() / clear_filters() -> UI
+  Uncheck every filter and set author and year to Any, then refresh unless on the home view
+
+BookstoreWindow.render() -> UI
+  Highlight the active nav item and chips, then filter and sort the current books
+  Show the count or No books match and draw the grid, or the table in list mode
+  Refresh the details panel
+
+BookstoreWindow.render_table(books) -> UI
+  Fill the table with up to 250 rows and keep the selected row selected
+  Ask the user to narrow the results when more titles match
+
+BookstoreWindow.render_grid(books) -> UI
+  Draw the home shelves, an empty state, or a cover card per book up to the shown count
+  Add Show more books when titles remain
+
+BookstoreWindow.render_home(inner) -> UI
+  Show Recommended for you (Popular right now for a visitor or SU), topped up with read-alikes
+  Show Top rated by readers when any reviews exist, then the rest of the collection
+
+BookstoreWindow.make_card(parent, book) -> card
+  Draw the cover, title, author, price (with the list price struck through for a VIP),
+    and a Read, Buy, or View button
+  Request the real cover in the background when no local cover exists
+
+BookstoreWindow.select(book_id) -> UI
+  Highlight the card and record a view in an activity transaction if the book changed
+  Report a storage error, open the details panel unless the assistant is open, and refresh it
+
+BookstoreWindow.update_details() -> UI
+  Show the cover, title, author, category, year, weighted rating, price, and description
+  Show Read free ebook for Gutenberg entries and the VIP price for a VIP
+  Enable the buy button for free ebooks and for an active customer
+
+BookstoreWindow.update_balance() -> UI
+  Show the customer's role and balance, marking a suspended account and disabling Add funds
+  Otherwise show the super-user or visitor label
+
+BookstoreWindow.checkout() -> UI
   Stop if nothing is selected
   If the book has a Gutenberg URL, open it and report browser failure
   Otherwise calculate the customer's price, explain any fine, and request confirmation
   If confirmed, run checkout inside an activity transaction
-  On success display the purchase, new balance, fine, and suspension when applicable
+  On success display the purchase, fine, and suspension when applicable, and refresh the balance
   On a service or storage error display feedback and keep the saved balance unchanged
 
-run_window.similar_books() -> UI
-  If a book is selected, display its read-alike results
+BookstoreWindow.open_reviews() -> UI
+  If a book is selected, open its review dialog for the current viewer
+  Refresh the balance and details after the dialog closes
 
-run_window.open_reviews() -> UI
-  If a book is selected, open its review dialog for the current reviewer
-  Refresh balance and purchase controls after the dialog closes
-
-run_window.add_book() -> UI
+BookstoreWindow.add_book() -> UI
   Open the SU form and stop if cancelled
-  Refresh filters, show and select the saved book, and display confirmation
-  Skip recording this programmatic selection as a customer view
+  Mark the chat's catalog index for an update, refresh the filters, and show and select the new book
 
-run_window.switch_session(new_actor) -> UI
+BookstoreWindow.switch_session(new_actor) -> UI
   Save the replacement actor, flag a session change, and close the current window
 
-run_window.sign_in() -> UI
+BookstoreWindow.sign_in() -> UI
   Run the voice dialog and switch sessions only if it returns an account
 
-run_window.add_funds() -> UI
-  Run the customer's deposit dialog and show its success message
-  Refresh the balance after a completed deposit
+BookstoreWindow.add_funds() -> UI
+  Run the customer's deposit dialog, show its success message, and refresh the balance
 
-run_window.manage_reopening() -> UI
+BookstoreWindow.manage_reopening() -> UI
   Run the SU reopening dialog and display the result if completed
+
+BookstoreWindow.open_assistant(draft) / close_assistant() -> UI
+  Show the docked assistant in place of the details panel, with an optional draft question
+  On close, return to the details panel if a book is selected
+
+BookstoreWindow.ask_assistant_about_book(similar) -> UI
+  Open the assistant with an editable question about the selected book or similar books
+```
+
+#### Covers and shared styles
+
+```text
+configure_styles(root) -> UI
+  Use the clam theme and set the shared fonts, colors, and spacing
+  Define styles for the top bar, navigation, cards, badges, buttons, tables, and feedback
+
+cover_image(parent, book, width, height) -> image
+  Try the stored cover, local reference images, and the downloaded cover in that order
+  Skip unreadable or oversized images and crop the first usable one to fill the card
+  Otherwise draw a generated cover with the title and author on a palette chosen from the book ID
+
+has_cover_image(book) -> boolean
+  Report whether a stored, local, or downloaded cover already exists
+
+cover_urls(book) -> list of URLs
+  Search Open Library by the short title and the first author, and use the first cover found
+  Add the Project Gutenberg cover for a Gutenberg ebook
+
+fetch_cover(book) -> cached path or None
+  Return the cached cover, or None if an earlier search found nothing
+  Download candidates up to 2 MiB and keep the first valid image of at least 40 by 40 pixels
+  Save it in cover_cache, or record that no cover exists
+
+CoverLoader.request(book, callback) -> None
+  Skip when covers are turned off, the cover is cached or known missing,
+    or three network failures have happened in a row
+  Otherwise download it on one of three worker threads
+
+CoverLoader.poll() -> UI
+  Every 150 ms, pass each downloaded cover to the waiting widgets on the Tk thread
+  Count consecutive network failures and reset the count after a success
 ```
 
 #### Dialogs and administrative controls
@@ -639,20 +803,21 @@ show_order_lists(parent, service) -> UI
 
 | Screen | Controls and visible results |
 | --- | --- |
-| Visitor catalog | Keyword and image search, category/author/year filters, top three, Register and Sign in |
-| Book details | Description, price or free ebook link, ratings and reviews, similar books |
-| Customer desktop | My account, Add funds, VIP pricing when applicable, and purchase confirmation |
-| Super-user desktop | Add book, Reopen account, Prohibited words, Order lists, and Store and team info |
+| Visitor catalog | Keyword and image search, Home, All books, Recommendations, Top rated, and Categories, sidebar filters, category chips, sort, grid or list view, Register and Sign in |
+| Book details | Cover, rating, description, price or Read free ebook, Buy book, Ratings & reviews, Similar books, and Ask the assistant about it |
+| Customer desktop | Balance box, My account, Add funds, VIP prices and badges when applicable, and purchase confirmation |
+| Super-user desktop | Admin tools menu with Add book, Reopen account, Prohibited words, Order lists, and Store and team info |
+| Chat assistant | Docked beside the catalog with example questions, RAG or LLM badges, Copy answer, Clear, and Close |
 
-**Figure 1. Visitor catalog.** The main app opens in visitor mode with Gutenberg titles and access to browsing, search, voice registration, and sign-in.
+**Figure 1. Visitor catalog.** The main app opens in visitor mode on a cover grid of popular titles and the collection, with search, navigation, sidebar filters, voice registration, and sign-in.
 
 ![Visitor catalog and recommendations](docs/screenshots/visitor-catalog.png)
 
-**Figure 2. Ratings and reviews.** A selected book opens a panel for reading and posting reviews.
+**Figure 2. Ratings and reviews.** **Ratings & reviews** in the details panel opens the reviews for a book. A signed-in customer can post one review per title; other users see a sign-in prompt.
 
 ![Book review dialog](docs/screenshots/ratings-and-reviews.png)
 
-**Figure 3. Super-user desktop and book entry.** The action row groups catalog management, account reopening, moderation, and store or team notes. The **Add book** form accepts metadata, a price, and an optional cover.
+**Figure 3. Super-user desktop and book entry.** The **Admin tools** menu groups catalog management, account reopening, moderation, order lists, and store or team notes. The **Add book** form accepts metadata, a price, and an optional cover.
 
 ![Super-user catalog controls](docs/screenshots/super-user-catalog.png)
 
@@ -662,7 +827,7 @@ show_order_lists(parent, service) -> UI
 
 Run `python -m bookstore --demo` from the repository root to start with a $12.00 balance.
 
-1. Select *Pride and Prejudice*. Review the $8.00 price before clicking **Buy selected book**.
+1. Select *Pride and Prejudice* to open its details panel. Review the $8.00 price before clicking **Buy book**.
 
    ![Book details and checkout button at the starting balance](docs/screenshots/checkout-book-details.png)
 
@@ -670,11 +835,11 @@ Run `python -m bookstore --demo` from the repository root to start with a $12.00
 
    ![Successful purchase and remaining balance](docs/screenshots/checkout-success.png)
 
-3. Select the $6.50 *Frankenstein*. Cancel once to verify the $4.00 balance stays in place. Try again and confirm. The app charges $6.50 plus the $1.00 fine. The balance becomes −$3.50, the account is suspended, and purchase and deposit controls are disabled.
+3. Select the $6.50 *Frankenstein*. Cancel once to verify the $4.00 balance stays in place. Try again and confirm. The app charges $6.50 plus the $1.00 fine. The balance becomes −$3.50, the account is suspended, **Buy book** and **Add funds** are disabled, and the cards show **View** instead of **Buy**.
 
    ![Negative balance and suspended account following checkout](docs/screenshots/checkout-suspended.png)
 
-Use the separate super-user demo to test reopening `demo-suspended`, which begins at −$0.50. Depositing $0.50 leaves the account suspended; depositing $0.75 reopens it at $0.25. The main app persists these account changes across sessions.
+Use the separate super-user demo (`python -m bookstore --demo-admin`) and choose **Admin tools** › **Reopen account** to test reopening `demo-suspended`, which begins at −$0.50. Depositing $0.50 leaves the account suspended; depositing $0.75 reopens it at $0.25. The main app persists these account changes across sessions.
 
 ## 6. Group Meetings and Teamwork
 
@@ -688,7 +853,7 @@ Division of responsibilities: The group agreed to divide the work among implemen
 
 Wesley and Mohammed were responsible for coding and implementing the system.
 
-Abeih, Steven, and Mohammed Ibrahim were responsible for preparing the report and preparing for the presentation.
+Abeih, Steve, and Mohammed Ibrahim were responsible for preparing the report and preparing for the presentation.
 
 Mohammed and Mohammed Ibrahim are separate team members. The agreed division established clear responsibilities while allowing everyone to contribute to project discussions and decisions.
 
